@@ -10,9 +10,17 @@
     body { margin: 0; padding: 16px; background: #f3f4f6; color: #111827; }
     .card { background: #ffffff; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
     h2 { margin: 0 0 10px; font-size: 18px; }
-    .cat-badge {
-      display: inline-block; background: #1e3a8a; color: #ffffff;
-      padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: bold; margin-bottom: 10px;
+    .cat-selector-box { background: #ffffff; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .cat-selector-label { font-size: 13px; font-weight: bold; color: #1e3a8a; margin-bottom: 8px; display: block; }
+    .cat-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .cat-tab {
+      padding: 10px 6px; border-radius: 10px; border: 2px solid #cbd5e1;
+      background: #f8fafc; color: #334155; font-size: 14px; font-weight: bold;
+      cursor: pointer; text-align: center; transition: all 0.15s;
+    }
+    .cat-tab.active {
+      background: #1e3a8a; border-color: #1e3a8a; color: #ffffff;
+      box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
     }
     .driver-info { display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px; border-radius: 10px; margin-bottom: 12px; }
     .driver-info div { font-size: 14px; line-height: 1.55; }
@@ -68,14 +76,14 @@
 
   <div id="loadingOverlay">กำลังโหลดข้อมูล...</div>
 
-  <!-- หน้าลงทะเบียน (เลือกเลขประจำรถ 1-50 + ทะเบียนรถ + ชื่อคนขับ + เบอร์โทรศัพท์) -->
+  <!-- หน้าลงทะเบียน (เลือกเลขประจำรถ 1-100 และ 99-01 ถึง 99-15 + ทะเบียนรถ + ชื่อคนขับ + เบอร์โทรศัพท์) -->
   <div id="registerSection" class="card hidden">
     <h2>ลงทะเบียนข้อมูลรถและคนขับ</h2>
-    <p style="font-size:13px; color:#4b5563; margin-top:0;">เลือกเลขประจำรถของคุณ (1–50) เลขนี้จะใช้เป็นรหัสประจำตัวแทนรถคันนี้ตลอด</p>
+    <p style="font-size:13px; color:#4b5563; margin-top:0;">เลือกเลขประจำรถของคุณ (1–100 หรือ 99-01 ถึง 99-15) เลขนี้จะใช้เป็นรหัสประจำตัวแทนรถคันนี้ตลอด</p>
 
-    <label>เลขประจำรถ (1 - 50) *</label>
+    <label>เลขประจำรถ *</label>
     <select id="regCarNumber">
-      <option value="">-- เลือกเลขประจำรถ (1 - 50) --</option>
+      <option value="">-- เลือกเลขประจำรถ (1-100 / 99-01 ถึง 99-15) --</option>
     </select>
 
     <label>ทะเบียนรถ *</label>
@@ -92,7 +100,15 @@
 
   <!-- หน้าหลักรายงานสถานะ 1-10 -->
   <div id="mainSection" class="hidden">
-    <div class="cat-badge">หมวดส่งมอบ: <span id="dispCategory">ไก่ลูกค้า</span></div>
+    <!-- ปุ่มเลือกหมวดหมู่โดยตรงบนหน้าเว็บ -->
+    <div class="cat-selector-box">
+      <span class="cat-selector-label">เลือกหมวดหมู่การส่งมอบ (หมวดปัจจุบัน: <span id="dispCategory">ไก่ลูกค้า</span>)</span>
+      <div class="cat-tabs">
+        <button type="button" id="tab-ไก่ลูกค้า" class="cat-tab active" onclick="selectCategory('ไก่ลูกค้า')">ไก่ลูกค้า</button>
+        <button type="button" id="tab-PP2" class="cat-tab" onclick="selectCategory('PP2')">PP2</button>
+        <button type="button" id="tab-PP3" class="cat-tab" onclick="selectCategory('PP3')">PP3</button>
+      </div>
+    </div>
 
     <div class="driver-info">
       <div>
@@ -116,10 +132,10 @@
         <button type="button" class="btn-clear-route" onclick="clearRouteLocal(true)">ล้างค่าเริ่มเที่ยวใหม่</button>
       </div>
       <label>ต้นทาง *</label>
-      <input type="text" id="originInput" placeholder="เช่น โรงงาน A" oninput="saveRouteLocal()" />
+      <input type="text" id="originInput" placeholder="เช่น คลังโคราช / โรงงาน A" oninput="saveRouteLocal()" />
 
       <label>ปลายทาง *</label>
-      <input type="text" id="destInput" placeholder="เช่น โรงงาน B" oninput="saveRouteLocal()" style="margin-bottom:0;" />
+      <input type="text" id="destInput" placeholder="เช่น คลังบางนา / ลูกค้า B" oninput="saveRouteLocal()" style="margin-bottom:0;" />
     </div>
 
     <!-- ถ่ายรูป 1 รูป -->
@@ -173,11 +189,16 @@
     // ==========================================
     // 🔴 ใส่ลิงก์ Web App URL ของ Google Apps Script ที่ลงท้ายด้วย /exec 🔴
     const LIFF_ID = '2013170987-pO5wYLcF';
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxm46mPru8lOKkhwJ2C6UWCPPvabBQ_5o2YagoD6hMMlusEQ5Ivcr2p-YaEjcV985Hs/exec';
+    const APPS_SCRIPT_URL = 'ใส่_WEB_APP_URL_ของ_APPS_SCRIPT_ที่นี่';
 
     const REQUIRE_PHOTO = false;
     const ALLOWED_CATEGORIES = ['ไก่ลูกค้า', 'PP2', 'PP3'];
-    const TOTAL_CARS = 50;
+    const MAX_NUMBER_CARS = 100;
+    const EXTRA_CAR_CODES = [
+      '99-01', '99-02', '99-03', '99-04', '99-05',
+      '99-06', '99-07', '99-08', '99-09', '99-10',
+      '99-11', '99-12', '99-13', '99-14', '99-15'
+    ];
     // ==========================================
 
     let currentUserId = '';
@@ -189,42 +210,61 @@
 
     function buildCarNumberOptions() {
       const sel = document.getElementById('regCarNumber');
-      for (let i = 1; i <= TOTAL_CARS; i++) {
+      for (let i = 1; i <= MAX_NUMBER_CARS; i++) {
         const opt = document.createElement('option');
         opt.value = String(i);
         opt.textContent = 'รถหมายเลข ' + i;
         sel.appendChild(opt);
       }
+      EXTRA_CAR_CODES.forEach((code) => {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = 'รถหมายเลข ' + code;
+        sel.appendChild(opt);
+      });
     }
 
-    function resolveCategory() {
+    function updateCategoryUI(cat) {
+      currentCategory = ALLOWED_CATEGORIES.indexOf(cat) !== -1 ? cat : 'ไก่ลูกค้า';
+      localStorage.setItem('selectedCategory', currentCategory);
+      document.getElementById('dispCategory').innerText = currentCategory;
+
+      ALLOWED_CATEGORIES.forEach((item) => {
+        const tab = document.getElementById('tab-' + item);
+        if (tab) {
+          if (item === currentCategory) {
+            tab.classList.add('active');
+          } else {
+            tab.classList.remove('active');
+          }
+        }
+      });
+    }
+
+    function selectCategory(cat) {
+      updateCategoryUI(cat);
+    }
+
+    function resolveInitialCategory() {
       const params = new URLSearchParams(window.location.search);
       const fromQuery = (params.get('category') || '').trim();
       if (ALLOWED_CATEGORIES.indexOf(fromQuery) !== -1) {
         return fromQuery;
       }
-      if (window.liff && liff.getContext) {
-        const ctx = liff.getContext();
-        if (ctx && ctx.endpointUrl) {
-          try {
-            const urlObj = new URL(ctx.endpointUrl);
-            const fromEndpoint = (urlObj.searchParams.get('category') || '').trim();
-            if (ALLOWED_CATEGORIES.indexOf(fromEndpoint) !== -1) {
-              return fromEndpoint;
-            }
-          } catch (e) {}
-        }
+      const savedCat = (localStorage.getItem('selectedCategory') || '').trim();
+      if (ALLOWED_CATEGORIES.indexOf(savedCat) !== -1) {
+        return savedCat;
       }
       return 'ไก่ลูกค้า';
     }
 
     window.onload = async function() {
       buildCarNumberOptions();
+      updateCategoryUI(resolveInitialCategory());
       getGPS();
       try {
         await liff.init({ liffId: LIFF_ID });
-        currentCategory = resolveCategory();
-        document.getElementById('dispCategory').innerText = currentCategory;
+        updateCategoryUI(resolveInitialCategory());
 
         if (!liff.isLoggedIn()) {
           liff.login();
@@ -350,7 +390,7 @@
     function showMainScreen() {
       document.getElementById('registerSection').classList.add('hidden');
       document.getElementById('mainSection').classList.remove('hidden');
-      document.getElementById('dispCategory').innerText = currentCategory;
+      updateCategoryUI(currentCategory);
       document.getElementById('dispCarNumber').innerText = currentDriver.carNumber || '-';
       document.getElementById('dispPlate').innerText = currentDriver.licensePlate || '-';
       document.getElementById('dispName').innerText = currentDriver.driverName || '-';
