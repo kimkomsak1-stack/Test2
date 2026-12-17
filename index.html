@@ -2,524 +2,699 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>รายงานสถานะรถขนส่ง</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>รายงานสถานะรถ & เช็คคิว - พรจิรชาติ45</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 16px; background: #f3f4f6; color: #111827; }
-    .card { background: #ffffff; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-    h2 { margin: 0 0 10px; font-size: 18px; }
-    .cat-selector-box { background: #ffffff; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-    .cat-selector-label { font-size: 13px; font-weight: bold; color: #1e3a8a; margin-bottom: 8px; display: block; }
-    .cat-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .cat-tab {
-      padding: 10px 6px; border-radius: 10px; border: 2px solid #cbd5e1;
-      background: #f8fafc; color: #334155; font-size: 14px; font-weight: bold;
-      cursor: pointer; text-align: center; transition: all 0.15s;
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #1e3a8a;
+      --primary-dark: #172554;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --success: #16a34a;
     }
-    .cat-tab.active {
-      background: #1e3a8a; border-color: #1e3a8a; color: #ffffff;
-      box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 40px;
     }
-    .driver-info { display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; padding: 12px; border-radius: 10px; margin-bottom: 12px; }
-    .driver-info div { font-size: 14px; line-height: 1.55; }
-    .btn-edit { background: #ffffff; border: 1px solid #93c5fd; color: #1d4ed8; padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; font-weight: 600; }
-    .btn-clear-route { background: #fee2e2; border: 1px solid #fca5a5; color: #b91c1c; padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; }
-    .gps-box { font-size: 13px; padding: 8px 12px; border-radius: 8px; background: #f9fafb; border: 1px solid #e5e7eb; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
-    .route-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .photo-box { border: 2px dashed #93c5fd; background: #f8fafc; border-radius: 12px; padding: 14px; text-align: center; }
-    .btn-camera {
-      display: inline-block; width: 100%; padding: 12px; background: #0f172a; color: #ffffff;
-      border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; text-align: center;
+
+    .topbar {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
     }
-    .btn-remove-photo {
-      margin-top: 8px; background: #fee2e2; border: 1px solid #fca5a5; color: #b91c1c;
-      padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+
+    .topbar-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
     }
-    #photoPreview {
-      max-width: 100%; max-height: 240px; border-radius: 10px; margin-top: 10px;
-      border: 1px solid #cbd5e1; object-fit: contain;
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
     }
-    .group-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; padding: 6px 12px; border-radius: 8px; color: #fff; }
-    .bg-red { background: #dc2626; }
-    .bg-yellow { background: #d97706; }
-    .bg-green { background: #16a34a; }
-    .status-btn {
-      width: 100%; text-align: left; padding: 14px 16px; margin-bottom: 8px;
-      border-radius: 10px; border: 2px solid transparent; font-size: 15px; font-weight: 600;
-      cursor: pointer; transition: transform 0.1s; display: flex; align-items: center; gap: 10px;
+
+    .topbar small {
+      display: block;
+      opacity: 0.85;
+      font-size: 12px;
+      margin-top: 2px;
     }
-    .status-btn:active { transform: scale(0.98); }
-    .btn-red { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
-    .btn-yellow { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
-    .btn-green { background: #f0fdf4; border-color: #86efac; color: #166534; }
-    label { font-size: 13px; font-weight: 600; color: #374151; }
-    input[type="text"], input[type="tel"], select {
-      width: 100%; padding: 11px 12px; margin: 4px 0 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; background: #fff;
+
+    .tabs {
+      max-width: 720px;
+      margin: 14px auto 0;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
     }
-    input[type="text"]:focus, input[type="tel"]:focus, select:focus {
-      outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+
+    .tab-btn {
+      padding: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
     }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 14px auto 0;
+      padding: 0 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    }
+
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .driver-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .req {
+      color: var(--danger);
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .cat-option {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 8px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cat-option.selected {
+      border-color: var(--primary);
+      background: #dbeafe;
+      color: var(--primary-dark);
+    }
+
+    select, input, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    select:focus, input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
     .btn-primary {
-      width: 100%; padding: 14px; background: #2563eb; color: #fff; border: none;
-      border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
     }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .alert {
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .alert.show { display: block; }
+    .alert.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .alert.success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+
+    /* กระดานคิวรถตามชีต "ลงคิว" (เฉพาะคิวปกติ 10 และคิว 99-xx 10) */
+    .queue-cat-card {
+      border: 1px solid #94a3b8;
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      background: #fff;
+    }
+
+    .queue-cat-header {
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .queue-row {
+      display: grid;
+      grid-template-columns: 145px 1fr;
+      border-top: 1px solid #e2e8f0;
+      min-height: 44px;
+      align-items: center;
+    }
+
+    .queue-label {
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .queue-values {
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .row-regular .queue-label { background: #e2e8f0; color: #1e293b; }
+    .row-regular .queue-values { background: #f8fafc; color: #0f172a; }
+
+    .row-99 .queue-label { background: #e0e7ff; color: #3730a3; }
+    .row-99 .queue-values { background: #fefce8; color: #854d0e; }
+
+    .updated-at {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
     .hidden { display: none !important; }
-    #loadingOverlay {
-      position: fixed; inset: 0; background: rgba(255,255,255,0.88);
-      display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 999; font-weight: bold;
-    }
   </style>
 </head>
 <body>
-
-  <div id="loadingOverlay">กำลังโหลดข้อมูล...</div>
-
-  <!-- หน้าลงทะเบียน (เลือกเลขประจำรถ 1-100 และ 99-01 ถึง 99-15 + ทะเบียนรถ + ชื่อคนขับ + เบอร์โทรศัพท์) -->
-  <div id="registerSection" class="card hidden">
-    <h2>ลงทะเบียนข้อมูลรถและคนขับ</h2>
-    <p style="font-size:13px; color:#4b5563; margin-top:0;">เลือกเลขประจำรถของคุณ (1–100 หรือ 99-01 ถึง 99-15) เลขนี้จะใช้เป็นรหัสประจำตัวแทนรถคันนี้ตลอด</p>
-
-    <label>เลขประจำรถ *</label>
-    <select id="regCarNumber">
-      <option value="">-- เลือกเลขประจำรถ (1-100 / 99-01 ถึง 99-15) --</option>
-    </select>
-
-    <label>ทะเบียนรถ *</label>
-    <input type="text" id="regPlate" placeholder="เช่น 70-1234 นครราชสีมา" />
-
-    <label>ชื่อคนขับ *</label>
-    <input type="text" id="regName" placeholder="เช่น นายสมชาย ใจดี" />
-
-    <label>เบอร์โทรศัพท์ *</label>
-    <input type="tel" id="regPhone" placeholder="เช่น 0812345678" />
-
-    <button class="btn-primary" onclick="saveDriver()">บันทึกข้อมูล</button>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <h1>พรจิรชาติ45 - สถานะรถ & คิว</h1>
+        <small id="subHeader">กำลังเชื่อมต่อระบบ...</small>
+      </div>
+      <button type="button" class="btn-secondary" onclick="refreshQueueBoard()">รีเฟรชคิว</button>
+    </div>
   </div>
 
-  <!-- หน้าหลักรายงานสถานะ 1-10 -->
-  <div id="mainSection" class="hidden">
-    <!-- ปุ่มเลือกหมวดหมู่โดยตรงบนหน้าเว็บ -->
-    <div class="cat-selector-box">
-      <span class="cat-selector-label">เลือกหมวดหมู่การส่งมอบ (หมวดปัจจุบัน: <span id="dispCategory">ไก่ลูกค้า</span>)</span>
-      <div class="cat-tabs">
-        <button type="button" id="tab-ไก่ลูกค้า" class="cat-tab active" onclick="selectCategory('ไก่ลูกค้า')">ไก่ลูกค้า</button>
-        <button type="button" id="tab-PP2" class="cat-tab" onclick="selectCategory('PP2')">PP2</button>
-        <button type="button" id="tab-PP3" class="cat-tab" onclick="selectCategory('PP3')">PP3</button>
+  <div class="tabs">
+    <button type="button" id="tabFormBtn" class="tab-btn active" onclick="switchTab('form')">
+      อัปเดตสถานะรถ
+    </button>
+    <button type="button" id="tabQueueBtn" class="tab-btn" onclick="switchTab('queue')">
+      กระดานคิวรถ
+    </button>
+  </div>
+
+  <div class="container">
+    <div id="alertBox" class="alert"></div>
+
+    <!-- ส่วนฟอร์มอัปเดตสถานะ -->
+    <div id="formSection">
+      <div class="driver-banner">
+        <div id="driverInfoText">ข้อมูลคนขับ: กำลังตรวจสอบ...</div>
+        <button type="button" class="btn-secondary" onclick="toggleRegisterModal()">แก้ข้อมูลรถ</button>
       </div>
-    </div>
 
-    <div class="driver-info">
-      <div>
-        <div><strong>เลขประจำรถ:</strong> เบอร์ <span id="dispCarNumber">-</span></div>
-        <div><strong>ทะเบียนรถ:</strong> <span id="dispPlate">-</span></div>
-        <div><strong>ชื่อคนขับ:</strong> <span id="dispName">-</span></div>
-        <div><strong>เบอร์โทรศัพท์:</strong> <span id="dispPhone">-</span></div>
-      </div>
-      <button class="btn-edit" onclick="showRegister(true)">แก้ไขข้อมูล</button>
-    </div>
-
-    <div class="gps-box">
-      <span id="gpsStatus">📍 กำลังดึงพิกัด GPS...</span>
-      <button type="button" onclick="getGPS()" style="border:none; background:none; color:#2563eb; font-weight:bold; cursor:pointer;">รีเฟรช</button>
-    </div>
-
-    <!-- ต้นทาง - ปลายทาง -->
-    <div class="card">
-      <div class="route-header">
-        <span style="font-size:14px; font-weight:bold; color:#111827;">🚚 เส้นทางเดินรถ (เที่ยวปัจจุบัน)</span>
-        <button type="button" class="btn-clear-route" onclick="clearRouteLocal(true)">ล้างค่าเริ่มเที่ยวใหม่</button>
-      </div>
-      <label>ต้นทาง *</label>
-      <input type="text" id="originInput" placeholder="เช่น คลังโคราช / โรงงาน A" oninput="saveRouteLocal()" />
-
-      <label>ปลายทาง *</label>
-      <input type="text" id="destInput" placeholder="เช่น คลังบางนา / ลูกค้า B" oninput="saveRouteLocal()" style="margin-bottom:0;" />
-    </div>
-
-    <!-- ถ่ายรูป 1 รูป -->
-    <div class="card">
-      <div style="font-size:14px; font-weight:bold; margin-bottom:8px;">📷 ถ่ายรูปหลักฐาน (1 รูป)</div>
-      <div class="photo-box">
-        <label for="cameraInput" class="btn-camera">📸 กดถ่ายรูป / เลือกรูปภาพ (1 รูป)</label>
-        <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoSelect(event)" />
-        <div id="photoStatusText" style="font-size:12px; color:#6b7280; margin-top:8px;">รองรับ 1 รูปต่อครั้ง (ระบบย่อขนาดให้อัตโนมัติ)</div>
-        <div id="previewContainer" class="hidden">
-          <img id="photoPreview" src="" alt="ตัวอย่างรูปภาพ" />
-          <br />
-          <button type="button" class="btn-remove-photo" onclick="clearPhoto()">ลบรูปภาพ / ถ่ายใหม่</button>
+      <!-- กล่องลงทะเบียน / แก้ไขข้อมูลรถ -->
+      <div id="registerCard" class="card hidden">
+        <div class="card-title">ลงทะเบียน / แก้ไขข้อมูลคนขับ</div>
+        <div class="field">
+          <label class="field-label">เลขประจำรถ <span class="req">*</span></label>
+          <select id="regCarNumber"></select>
         </div>
+        <div class="row-2">
+          <div class="field">
+            <label class="field-label">ทะเบียนรถ <span class="req">*</span></label>
+            <input type="text" id="regLicensePlate" placeholder="เช่น 70-1234" />
+          </div>
+          <div class="field">
+            <label class="field-label">เบอร์โทรศัพท์ <span class="req">*</span></label>
+            <input type="tel" id="regPhone" placeholder="เช่น 08x-xxx-xxxx" />
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">ชื่อคนขับ <span class="req">*</span></label>
+          <input type="text" id="regDriverName" placeholder="ระบุชื่อ-นามสกุล หรือชื่อเล่น" />
+        </div>
+        <button type="button" class="btn-primary" onclick="submitRegisterDriver()">บันทึกข้อมูลรถ</button>
       </div>
+
+      <!-- ฟอร์มส่งสถานะ -->
+      <form id="statusForm" class="card" onsubmit="submitStatus(event)">
+        <div class="card-title">ส่งสถานะการเดินรถ</div>
+
+        <!-- บังคับเลือกหมวดหมู่ (ไม่ตั้งค่าเริ่มต้นไว้ให้) -->
+        <div class="field">
+          <label class="field-label">เลือกหมวดหมู่ <span class="req">* (บังคับเลือก)</span></label>
+          <input type="hidden" id="categoryInput" value="" />
+          <div class="cat-grid">
+            <button type="button" class="cat-option" data-cat="ไก่ลูกค้า" onclick="selectCategory('ไก่ลูกค้า', this)">
+              ไก่ลูกค้า
+            </button>
+            <button type="button" class="cat-option" data-cat="PP2" onclick="selectCategory('PP2', this)">
+              PP2
+            </button>
+            <button type="button" class="cat-option" data-cat="PP3" onclick="selectCategory('PP3', this)">
+              PP3
+            </button>
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label class="field-label">เลขประจำรถ <span class="req">*</span></label>
+            <select id="carNumber" required></select>
+          </div>
+          <div class="field">
+            <label class="field-label">กลุ่มสี <span class="req">*</span></label>
+            <select id="statusGroup" required>
+              <option value="">-- เลือกกลุ่มสี --</option>
+              <option value="สีเขียว">สีเขียว</option>
+              <option value="สีเหลือง">สีเหลือง</option>
+              <option value="สีแดง">สีแดง</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">สถานะการเดินรถ <span class="req">*</span></label>
+          <select id="tripStatus" required>
+            <option value="">-- เลือกสถานะ --</option>
+            <option value="10. ลงคิว">10. ลงคิว</option>
+            <option value="9. ใกล้ถึงลาน">9. ใกล้ถึงลาน</option>
+            <option value="8. กำลังกลับ">8. กำลังกลับ</option>
+            <option value="1. เสร็จสิ้น / ออกจากคิว">1. เสร็จสิ้น / ออกจากคิว</option>
+          </select>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label class="field-label">ต้นทาง</label>
+            <input type="text" id="origin" placeholder="ระบุต้นทาง" />
+          </div>
+          <div class="field">
+            <label class="field-label">ปลายทาง</label>
+            <input type="text" id="destination" placeholder="ระบุปลายทาง" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">หมายเหตุ</label>
+          <textarea id="note" rows="2" placeholder="ระบุรายละเอียดเพิ่มเติม (ถ้ามี)"></textarea>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-primary">ส่งข้อมูลสถานะ</button>
+      </form>
     </div>
 
-    <!-- หมายเหตุ -->
-    <div class="card">
-      <label>หมายเหตุเพิ่มเติม (ถ้ามี):</label>
-      <input type="text" id="noteInput" placeholder="เช่น รอคิวช่อง 2 / รถติดหน้าด่าน" style="margin-bottom:0;" />
-    </div>
-
-    <!-- กลุ่มสีแดง (1-5) -->
-    <div id="group-red">
-      <div class="group-title bg-red">🔴 ขั้นตอนรับสินค้าและออกเดินทาง (1-5)</div>
-      <button class="status-btn btn-red" onclick="submitStatus('สีแดง', '1. รับงานรอโหลดสินค้า')">1. รับงานรอโหลดสินค้า</button>
-      <button class="status-btn btn-red" onclick="submitStatus('สีแดง', '2. รับงานกำลังโหลดสินค้า')">2. รับงานกำลังโหลดสินค้า</button>
-      <button class="status-btn btn-red" onclick="submitStatus('สีแดง', '3. รับงานโหลดสินค้าเสร็จรอตัดบิล')">3. รับงานโหลดสินค้าเสร็จรอตัดบิล</button>
-      <button class="status-btn btn-red" onclick="submitStatus('สีแดง', '4. รับงานอยู่ระหว่างการเดินทางส่งสินค้า')">4. รับงานอยู่ระหว่างการเดินทางส่งสินค้า</button>
-      <button class="status-btn btn-red" onclick="submitStatus('สีแดง', '5. รับงานจอดรอลงปลายทาง')">5. รับงานจอดรอลงปลายทาง</button>
-    </div>
-
-    <!-- กลุ่มสีเหลือง (6-8) -->
-    <div id="group-yellow">
-      <div class="group-title bg-yellow">🟡 ขั้นตอนลงสินค้าและเดินทางกลับ (6-8)</div>
-      <button class="status-btn btn-yellow" onclick="submitStatus('สีเหลือง', '6. เสร็จงานกำลังลงสินค้า')">6. เสร็จงานกำลังลงสินค้า</button>
-      <button class="status-btn btn-yellow" onclick="submitStatus('สีเหลือง', '7. เสร็จงานลงสินค้าเสร็จ')">7. เสร็จงานลงสินค้าเสร็จ</button>
-      <button class="status-btn btn-yellow" onclick="submitStatus('สีเหลือง', '8. เสร็จงานกำลังเดินทางกลับ')">8. เสร็จงานกำลังเดินทางกลับ</button>
-    </div>
-
-    <!-- กลุ่มสีเขียว (9-10) -->
-    <div id="group-green">
-      <div class="group-title bg-green">🟢 ขั้นตอนเข้าลานและลงคิว (9-10)</div>
-      <button class="status-btn btn-green" onclick="submitStatus('สีเขียว', '9. เสร็จงานจะถึงลานภายใน 1 ชั่วโมง')">9. เสร็จงานจะถึงลานภายใน 1 ชั่วโมง</button>
-      <button class="status-btn btn-green" onclick="submitStatus('สีเขียว', '10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย')">10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย</button>
+    <!-- ส่วนกระดานคิวรถ (เฉพาะคิวปกติ 10 และคิว 99-xx 10) -->
+    <div id="queueSection" class="hidden">
+      <div class="card">
+        <div class="card-title">
+          <span>กระดานคิวรถตามหมวด</span>
+          <span id="queueUpdatedText" class="updated-at">ยังไม่ได้โหลด</span>
+        </div>
+        <div id="queueBoardContent">กำลังโหลดข้อมูลคิว...</div>
+      </div>
     </div>
   </div>
 
   <script>
     // ==========================================
-    // 🔴 ใส่ลิงก์ Web App URL ของ Google Apps Script ที่ลงท้ายด้วย /exec 🔴
+    // ตั้งค่า URL ของ Google Apps Script และ LIFF ID
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzgykYpT6cnyv47nNsO5Sb9P6qlJN4OAZqT0I4HhZVpgaHeAxaC4m-z3bnRQGooeZAhaA/exec';
     const LIFF_ID = '2013170987-pO5wYLcF';
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxm46mPru8lOKkhwJ2C6UWCPPvabBQ_5o2YagoD6hMMlusEQ5Ivcr2p-YaEjcV985Hs/exec';
+    // ==========================================
 
-    const REQUIRE_PHOTO = false;
-    const ALLOWED_CATEGORIES = ['ไก่ลูกค้า', 'PP2', 'PP3'];
-    const MAX_NUMBER_CARS = 100;
     const EXTRA_CAR_CODES = [
       '99-01', '99-02', '99-03', '99-04', '99-05',
       '99-06', '99-07', '99-08', '99-09', '99-10',
       '99-11', '99-12', '99-13', '99-14', '99-15'
     ];
-    // ==========================================
 
     let currentUserId = '';
     let currentDriver = null;
-    let currentCategory = 'ไก่ลูกค้า';
-    let currentLat = null;
-    let currentLng = null;
-    let compressedPhotoBase64 = '';
 
-    function buildCarNumberOptions() {
-      const sel = document.getElementById('regCarNumber');
-      for (let i = 1; i <= MAX_NUMBER_CARS; i++) {
-        const opt = document.createElement('option');
-        opt.value = String(i);
-        opt.textContent = 'รถหมายเลข ' + i;
-        sel.appendChild(opt);
-      }
-      EXTRA_CAR_CODES.forEach((code) => {
-        const opt = document.createElement('option');
-        opt.value = code;
-        opt.textContent = 'รถหมายเลข ' + code;
-        sel.appendChild(opt);
+    function showAlert(msg, type = 'error') {
+      const box = document.getElementById('alertBox');
+      box.textContent = msg;
+      box.className = `alert show ${type}`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function hideAlert() {
+      const box = document.getElementById('alertBox');
+      box.className = 'alert';
+      box.textContent = '';
+    }
+
+    function populateCarDropdowns() {
+      const codes = [];
+      for (let i = 1; i <= 100; i++) codes.push(String(i));
+      codes.push(...EXTRA_CAR_CODES);
+
+      const carSelect = document.getElementById('carNumber');
+      const regSelect = document.getElementById('regCarNumber');
+
+      carSelect.innerHTML = '<option value="">-- เลือกเลขรถ --</option>';
+      regSelect.innerHTML = '<option value="">-- เลือกเลขรถ --</option>';
+
+      codes.forEach(code => {
+        const opt1 = document.createElement('option');
+        opt1.value = code;
+        opt1.textContent = `รถเบอร์ ${code}`;
+        carSelect.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = code;
+        opt2.textContent = `รถเบอร์ ${code}`;
+        regSelect.appendChild(opt2);
       });
     }
 
-    function updateCategoryUI(cat) {
-      currentCategory = ALLOWED_CATEGORIES.indexOf(cat) !== -1 ? cat : 'ไก่ลูกค้า';
-      localStorage.setItem('selectedCategory', currentCategory);
-      document.getElementById('dispCategory').innerText = currentCategory;
-
-      ALLOWED_CATEGORIES.forEach((item) => {
-        const tab = document.getElementById('tab-' + item);
-        if (tab) {
-          if (item === currentCategory) {
-            tab.classList.add('active');
-          } else {
-            tab.classList.remove('active');
-          }
-        }
-      });
+    function selectCategory(cat, btnEl) {
+      document.getElementById('categoryInput').value = cat;
+      document.querySelectorAll('.cat-option').forEach(el => el.classList.remove('selected'));
+      if (btnEl) btnEl.classList.add('selected');
     }
 
-    function selectCategory(cat) {
-      updateCategoryUI(cat);
-    }
+    function switchTab(tab) {
+      hideAlert();
+      const isForm = tab === 'form';
+      document.getElementById('formSection').classList.toggle('hidden', !isForm);
+      document.getElementById('queueSection').classList.toggle('hidden', isForm);
+      document.getElementById('tabFormBtn').classList.toggle('active', isForm);
+      document.getElementById('tabQueueBtn').classList.toggle('active', !isForm);
 
-    function resolveInitialCategory() {
-      const params = new URLSearchParams(window.location.search);
-      const fromQuery = (params.get('category') || '').trim();
-      if (ALLOWED_CATEGORIES.indexOf(fromQuery) !== -1) {
-        return fromQuery;
-      }
-      const savedCat = (localStorage.getItem('selectedCategory') || '').trim();
-      if (ALLOWED_CATEGORIES.indexOf(savedCat) !== -1) {
-        return savedCat;
-      }
-      return 'ไก่ลูกค้า';
-    }
-
-    window.onload = async function() {
-      buildCarNumberOptions();
-      updateCategoryUI(resolveInitialCategory());
-      getGPS();
-      try {
-        await liff.init({ liffId: LIFF_ID });
-        updateCategoryUI(resolveInitialCategory());
-
-        if (!liff.isLoggedIn()) {
-          liff.login();
-          return;
-        }
-        const profile = await liff.getProfile();
-        currentUserId = profile.userId;
-        await checkDriverRegistration();
-      } catch (err) {
-        alert('เกิดข้อผิดพลาดในการเชื่อมต่อ LINE: ' + err.message);
-        hideLoading();
-      }
-    };
-
-    function getGPS() {
-      const gpsEl = document.getElementById('gpsStatus');
-      gpsEl.innerText = '📍 กำลังดึงพิกัด GPS...';
-      if (!navigator.geolocation) {
-        gpsEl.innerText = '⚠️ อุปกรณ์ไม่รองรับ GPS';
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          currentLat = pos.coords.latitude;
-          currentLng = pos.coords.longitude;
-          gpsEl.innerText = `✅ พิกัดพร้อมส่ง (${currentLat.toFixed(4)}, ${currentLng.toFixed(4)})`;
-        },
-        (err) => {
-          gpsEl.innerText = '⚠️ กรุณาเปิด GPS / อนุญาตตำแหน่ง';
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    }
-
-    function saveRouteLocal() {
-      localStorage.setItem('savedOrigin', document.getElementById('originInput').value);
-      localStorage.setItem('savedDest', document.getElementById('destInput').value);
-    }
-
-    function clearRouteLocal(askConfirm) {
-      if (askConfirm && !confirm('ต้องการล้างข้อมูลต้นทาง-ปลายทาง เพื่อเริ่มเที่ยวใหม่ใช่หรือไม่?')) {
-        return;
-      }
-      localStorage.removeItem('savedOrigin');
-      localStorage.removeItem('savedDest');
-      document.getElementById('originInput').value = '';
-      document.getElementById('destInput').value = '';
-    }
-
-    function handlePhotoSelect(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-
-      const statusText = document.getElementById('photoStatusText');
-      statusText.innerText = '⏳ กำลังปรับขนาดรูปภาพ...';
-
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          const maxWidth = 1024;
-          let width = img.width;
-          let height = img.height;
-
-          if (width > maxWidth) {
-            height = Math.round((height * maxWidth) / width);
-            width = maxWidth;
-          }
-
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-
-          compressedPhotoBase64 = canvas.toDataURL('image/jpeg', 0.75);
-          document.getElementById('photoPreview').src = compressedPhotoBase64;
-          document.getElementById('previewContainer').classList.remove('hidden');
-          statusText.innerText = '✅ พร้อมส่งรูปภาพ (1 รูป) แนบไปกับสถานะ';
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function clearPhoto() {
-      compressedPhotoBase64 = '';
-      document.getElementById('cameraInput').value = '';
-      document.getElementById('photoPreview').src = '';
-      document.getElementById('previewContainer').classList.add('hidden');
-      document.getElementById('photoStatusText').innerText = 'รองรับ 1 รูปต่อครั้ง (ระบบย่อขนาดให้อัตโนมัติ)';
-    }
-
-    async function checkDriverRegistration() {
-      showLoading('กำลังตรวจสอบข้อมูลรถและคนขับ...');
-      try {
-        const res = await fetch(`${APPS_SCRIPT_URL}?action=checkDriver&userId=${encodeURIComponent(currentUserId)}`);
-        const data = await res.json();
-        if (data.ok && data.registered) {
-          currentDriver = data.driver;
-          showMainScreen();
-        } else {
-          showRegister(false);
-        }
-      } catch (err) {
-        alert('ไม่สามารถเชื่อมต่อฐานข้อมูลได้: ' + err.message);
-      } finally {
-        hideLoading();
+      if (!isForm) {
+        refreshQueueBoard();
       }
     }
 
-    function showRegister(isEdit) {
-      document.getElementById('mainSection').classList.add('hidden');
-      document.getElementById('registerSection').classList.remove('hidden');
-      if (isEdit && currentDriver) {
+    function toggleRegisterModal() {
+      const card = document.getElementById('registerCard');
+      card.classList.toggle('hidden');
+      if (!card.classList.contains('hidden') && currentDriver) {
         document.getElementById('regCarNumber').value = currentDriver.carNumber || '';
-        document.getElementById('regPlate').value = currentDriver.licensePlate || '';
-        document.getElementById('regName').value = currentDriver.driverName || '';
+        document.getElementById('regLicensePlate').value = currentDriver.licensePlate || '';
+        document.getElementById('regDriverName').value = currentDriver.driverName || '';
         document.getElementById('regPhone').value = currentDriver.phone || '';
       }
     }
 
-    function showMainScreen() {
-      document.getElementById('registerSection').classList.add('hidden');
-      document.getElementById('mainSection').classList.remove('hidden');
-      updateCategoryUI(currentCategory);
-      document.getElementById('dispCarNumber').innerText = currentDriver.carNumber || '-';
-      document.getElementById('dispPlate').innerText = currentDriver.licensePlate || '-';
-      document.getElementById('dispName').innerText = currentDriver.driverName || '-';
-      document.getElementById('dispPhone').innerText = currentDriver.phone || '-';
-
-      document.getElementById('originInput').value = localStorage.getItem('savedOrigin') || '';
-      document.getElementById('destInput').value = localStorage.getItem('savedDest') || '';
-
-      const params = new URLSearchParams(window.location.search);
-      const group = params.get('group');
-      if (group) {
-        const target = document.getElementById(`group-${group}`);
-        if (target) target.scrollIntoView({ behavior: 'smooth' });
+    function renderDriverBanner() {
+      const el = document.getElementById('driverInfoText');
+      if (currentDriver && currentDriver.carNumber) {
+        el.innerHTML = `<strong>รถเบอร์ ${currentDriver.carNumber}</strong> (${currentDriver.licensePlate || '-'})<br/>คนขับ: ${currentDriver.driverName || '-'} | โทร: ${currentDriver.phone || '-'}`;
+        document.getElementById('carNumber').value = currentDriver.carNumber;
+      } else {
+        el.innerHTML = 'ยังไม่ได้ผูกข้อมูลรถกับบัญชีนี้ กด "แก้ข้อมูลรถ" เพื่อลงทะเบียน';
       }
     }
 
-    async function saveDriver() {
-      const carNumber = document.getElementById('regCarNumber').value.trim();
-      const licensePlate = document.getElementById('regPlate').value.trim();
-      const driverName = document.getElementById('regName').value.trim();
-      const phone = document.getElementById('regPhone').value.trim();
-
-      if (!carNumber || !licensePlate || !driverName || !phone) {
-        alert('กรุณาเลือกเลขประจำรถ และกรอกทะเบียนรถ ชื่อคนขับ เบอร์โทรศัพท์ ให้ครบถ้วน');
-        return;
-      }
-
-      showLoading('กำลังบันทึกข้อมูล...');
+    async function initApp() {
+      populateCarDropdowns();
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'registerDriver',
-            userId: currentUserId,
-            carNumber,
-            licensePlate,
-            driverName,
-            phone
-          })
-        });
+        if (LIFF_ID && LIFF_ID !== 'ใส่_LIFF_ID_ที่นี่' && window.liff) {
+          await liff.init({ liffId: LIFF_ID });
+          if (!liff.isLoggedIn()) {
+            liff.login();
+            return;
+          }
+          const profile = await liff.getProfile();
+          currentUserId = profile.userId;
+          document.getElementById('subHeader').textContent = `ผู้ใช้: ${profile.displayName}`;
+          await checkRegisteredDriver(currentUserId);
+        } else {
+          currentUserId = 'WEB_BROWSER_USER';
+          document.getElementById('subHeader').textContent = 'โหมดใช้งานผ่านเบราว์เซอร์';
+          renderDriverBanner();
+        }
+      } catch (err) {
+        document.getElementById('subHeader').textContent = 'พร้อมใช้งาน';
+        renderDriverBanner();
+      }
+    }
+
+    async function checkRegisteredDriver(userId) {
+      try {
+        const res = await fetch(`${WEB_APP_URL}?action=checkDriver&userId=${encodeURIComponent(userId)}`);
         const data = await res.json();
-        if (data.ok) {
+        if (data.ok && data.registered && data.driver) {
           currentDriver = data.driver;
-          alert('บันทึกข้อมูลเรียบร้อยแล้ว');
-          showMainScreen();
         } else {
-          alert('บันทึกไม่สำเร็จ: ' + data.error);
+          document.getElementById('registerCard').classList.remove('hidden');
         }
-      } catch (err) {
-        alert('เกิดข้อผิดพลาด: ' + err.message);
-      } finally {
-        hideLoading();
+      } catch (e) {
+        console.warn(e);
       }
+      renderDriverBanner();
     }
 
-    async function submitStatus(statusGroup, tripStatus) {
-      const origin = document.getElementById('originInput').value.trim();
-      const destination = document.getElementById('destInput').value.trim();
+    async function submitRegisterDriver() {
+      hideAlert();
+      const payload = {
+        action: 'registerDriver',
+        userId: currentUserId,
+        carNumber: document.getElementById('regCarNumber').value,
+        licensePlate: document.getElementById('regLicensePlate').value.trim(),
+        driverName: document.getElementById('regDriverName').value.trim(),
+        phone: document.getElementById('regPhone').value.trim()
+      };
 
-      if (!origin || !destination) {
-        alert('⚠️ กรุณากรอก "ต้นทาง" และ "ปลายทาง" ก่อนกดส่งสถานะครับ');
-        document.getElementById('originInput').focus();
+      if (!payload.carNumber || !payload.licensePlate || !payload.driverName || !payload.phone) {
+        showAlert('กรุณากรอกข้อมูลรถและคนขับให้ครบถ้วน');
         return;
       }
-
-      if (REQUIRE_PHOTO && !compressedPhotoBase64) {
-        alert('⚠️ กรุณาถ่ายรูปหลักฐานก่อนกดส่งสถานะครับ');
-        return;
-      }
-
-      const photoNote = compressedPhotoBase64 ? ' (แนบรูป 1 รูป)' : '';
-      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}\nยืนยันส่งสถานะ:\n"${tripStatus}"${photoNote}\nเส้นทาง: ${origin} ➡️ ${destination}\nใช่หรือไม่?`);
-      if (!confirmed) return;
-
-      showLoading(compressedPhotoBase64 ? 'กำลังอัปโหลดรูปและบันทึกข้อมูล...' : 'กำลังส่งรายงานสถานะ...');
-      const note = document.getElementById('noteInput').value.trim();
 
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
+        const res = await fetch(WEB_APP_URL, {
           method: 'POST',
-          body: JSON.stringify({
-            action: 'logStatus',
-            category: currentCategory,
-            userId: currentUserId,
-            carNumber: currentDriver.carNumber,
-            licensePlate: currentDriver.licensePlate,
-            driverName: currentDriver.driverName,
-            phone: currentDriver.phone,
-            origin,
-            destination,
-            statusGroup,
-            tripStatus,
-            photoBase64: compressedPhotoBase64,
-            lat: currentLat,
-            lng: currentLng,
-            note
-          })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
-        if (data.ok) {
-          if (tripStatus.startsWith('10.')) {
-            clearRouteLocal(false);
-          }
-          clearPhoto();
-          document.getElementById('noteInput').value = '';
-
-          alert(`✅ อัปเดตสำเร็จ! (หมวด ${currentCategory})\nรถหมายเลข: ${currentDriver.carNumber}\nสถานะ: ${tripStatus}\nเวลา: ${data.timestamp}`);
-          if (liff.isInClient()) {
-            liff.closeWindow();
-          }
-        } else {
-          alert('บันทึกไม่สำเร็จ: ' + data.error);
+        if (!data.ok) {
+          showAlert(data.error || 'บันทึกข้อมูลรถไม่สำเร็จ');
+          return;
         }
+        currentDriver = data.driver;
+        renderDriverBanner();
+        document.getElementById('registerCard').classList.add('hidden');
+        showAlert('บันทึกข้อมูลรถเรียบร้อยแล้ว', 'success');
       } catch (err) {
-        alert('เกิดข้อผิดพลาดในการส่งข้อมูล: ' + err.message);
-      } finally {
-        hideLoading();
+        showAlert('เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + err.message);
       }
     }
 
-    function showLoading(text) {
-      const el = document.getElementById('loadingOverlay');
-      el.innerText = text || 'กำลังโหลด...';
-      el.classList.remove('hidden');
+    async function submitStatus(e) {
+      e.preventDefault();
+      hideAlert();
+
+      const category = document.getElementById('categoryInput').value.trim();
+      const carNumber = document.getElementById('carNumber').value.trim();
+      const statusGroup = document.getElementById('statusGroup').value.trim();
+      const tripStatus = document.getElementById('tripStatus').value.trim();
+
+      if (!category) {
+        showAlert('กรุณาเลือกหมวดหมู่ (ไก่ลูกค้า / PP2 / PP3) ก่อนส่งข้อมูล');
+        return;
+      }
+      if (!carNumber || !statusGroup || !tripStatus) {
+        showAlert('กรุณาเลือกเลขประจำรถ กลุ่มสี และสถานะให้ครบถ้วน');
+        return;
+      }
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึก...';
+
+      const payload = {
+        action: 'logStatus',
+        userId: currentUserId,
+        category: category,
+        carNumber: carNumber,
+        licensePlate: (currentDriver && currentDriver.licensePlate) || '',
+        driverName: (currentDriver && currentDriver.driverName) || '',
+        phone: (currentDriver && currentDriver.phone) || '',
+        origin: document.getElementById('origin').value.trim(),
+        destination: document.getElementById('destination').value.trim(),
+        statusGroup: statusGroup,
+        tripStatus: tripStatus,
+        note: document.getElementById('note').value.trim()
+      };
+
+      try {
+        const res = await fetch(WEB_APP_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          showAlert(data.error || 'บันทึกสถานะไม่สำเร็จ');
+        } else {
+          showAlert(`บันทึกสถานะรถเบอร์ ${carNumber} หมวด "${category}" เรียบร้อยแล้ว`, 'success');
+          document.getElementById('tripStatus').value = '';
+          document.getElementById('note').value = '';
+          document.getElementById('categoryInput').value = '';
+          document.querySelectorAll('.cat-option').forEach(el => el.classList.remove('selected'));
+        }
+      } catch (err) {
+        showAlert('ส่งข้อมูลไม่สำเร็จ: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ส่งข้อมูลสถานะ';
+      }
     }
 
-    function hideLoading() {
-      document.getElementById('loadingOverlay').classList.add('hidden');
+    async function refreshQueueBoard() {
+      const boardEl = document.getElementById('queueBoardContent');
+      boardEl.textContent = 'กำลังโหลดข้อมูลคิว...';
+      try {
+        const res = await fetch(`${WEB_APP_URL}?action=getQueueBoard`);
+        const data = await res.json();
+        if (!data.ok || !data.queue) {
+          boardEl.textContent = data.error || 'ไม่สามารถโหลดข้อมูลคิวได้';
+          return;
+        }
+        renderQueueBoard(data.queue, data.updatedAt);
+      } catch (err) {
+        boardEl.textContent = 'เกิดข้อผิดพลาดในการโหลดคิว: ' + err.message;
+      }
     }
+
+    function renderQueueBoard(queue, updatedAt) {
+      const categories = ['ไก่ลูกค้า', 'PP2', 'PP3'];
+      const boardEl = document.getElementById('queueBoardContent');
+      document.getElementById('queueUpdatedText').textContent =
+        updatedAt ? `อัปเดต: ${updatedAt}` : '';
+
+      const fmt = arr => (Array.isArray(arr) && arr.length > 0 ? arr.join(' - ') : '-');
+
+      boardEl.innerHTML = categories.map(cat => {
+        const item = queue[cat] || { regular: [], special99: [] };
+        return `
+          <div class="queue-cat-card">
+            <div class="queue-cat-header">
+              <span>หมวด ${cat}</span>
+              <span>ลงคิว (10)</span>
+            </div>
+            <div class="queue-row row-regular">
+              <div class="queue-label">คิวปกติ (10)</div>
+              <div class="queue-values">${fmt(item.regular)}</div>
+            </div>
+            <div class="queue-row row-99">
+              <div class="queue-label">คิว 99-xx (10)</div>
+              <div class="queue-values">${fmt(item.special99)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    initApp();
   </script>
 </body>
 </html>
