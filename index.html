@@ -16,6 +16,7 @@
       --muted: #64748b;
       --danger: #dc2626;
       --success: #16a34a;
+      --warn: #eab308;
     }
 
     * { box-sizing: border-box; }
@@ -25,7 +26,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 40px;
+      padding-bottom: 44px;
     }
 
     .topbar {
@@ -126,20 +127,21 @@
     }
 
     .field {
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
 
     label.field-label {
       display: block;
       font-size: 14px;
       font-weight: 700;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
 
     .req {
       color: var(--danger);
     }
 
+    /* ปุ่มเลือกหมวดหมู่ */
     .cat-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -163,6 +165,113 @@
       border-color: var(--primary);
       background: #dbeafe;
       color: var(--primary-dark);
+    }
+
+    /* ปุ่มเลือกกลุ่มสี */
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .color-btn {
+      border: 2px solid transparent;
+      border-radius: 12px;
+      padding: 12px 8px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      opacity: 0.85;
+    }
+
+    .color-btn[data-color="สีเขียว"] {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+    .color-btn[data-color="สีเหลือง"] {
+      background: #fef9c3;
+      color: #854d0e;
+      border-color: #fde047;
+    }
+    .color-btn[data-color="สีแดง"] {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+
+    .color-btn.selected[data-color="สีเขียว"] {
+      background: #16a34a;
+      color: #fff;
+      border-color: #14532d;
+      opacity: 1;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.3);
+      transform: translateY(-1px);
+    }
+    .color-btn.selected[data-color="สีเหลือง"] {
+      background: #facc15;
+      color: #111827;
+      border-color: #a16207;
+      opacity: 1;
+      box-shadow: 0 3px 10px rgba(250, 204, 21, 0.35);
+      transform: translateY(-1px);
+    }
+    .color-btn.selected[data-color="สีแดง"] {
+      background: #dc2626;
+      color: #fff;
+      border-color: #7f1d1d;
+      opacity: 1;
+      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.3);
+      transform: translateY(-1px);
+    }
+
+    /* ปุ่มกดตัวเลขสถานะ 1 - 10 */
+    .num-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .num-btn {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 6px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: all 0.14s ease;
+    }
+
+    .num-btn .num-val {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .num-btn .num-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .num-btn.selected {
+      background: var(--primary);
+      border-color: var(--primary-dark);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(30, 58, 138, 0.25);
+      transform: translateY(-1px);
+    }
+
+    .num-btn.selected .num-sub {
+      color: #dbeafe;
     }
 
     select, input, textarea {
@@ -346,9 +455,9 @@
       <form id="statusForm" class="card" onsubmit="submitStatus(event)">
         <div class="card-title">ส่งสถานะการเดินรถ</div>
 
-        <!-- บังคับเลือกหมวดหมู่ (ไม่ตั้งค่าเริ่มต้นไว้ให้) -->
+        <!-- บังคับเลือกหมวดหมู่ -->
         <div class="field">
-          <label class="field-label">เลือกหมวดหมู่ <span class="req">* (บังคับเลือก)</span></label>
+          <label class="field-label">1. เลือกหมวดหมู่ <span class="req">* (บังคับเลือก)</span></label>
           <input type="hidden" id="categoryInput" value="" />
           <div class="cat-grid">
             <button type="button" class="cat-option" data-cat="ไก่ลูกค้า" onclick="selectCategory('ไก่ลูกค้า', this)">
@@ -363,31 +472,74 @@
           </div>
         </div>
 
-        <div class="row-2">
-          <div class="field">
-            <label class="field-label">เลขประจำรถ <span class="req">*</span></label>
-            <select id="carNumber" required></select>
-          </div>
-          <div class="field">
-            <label class="field-label">กลุ่มสี <span class="req">*</span></label>
-            <select id="statusGroup" required>
-              <option value="">-- เลือกกลุ่มสี --</option>
-              <option value="สีเขียว">สีเขียว</option>
-              <option value="สีเหลือง">สีเหลือง</option>
-              <option value="สีแดง">สีแดง</option>
-            </select>
+        <div class="field">
+          <label class="field-label">2. เลขประจำรถ <span class="req">*</span></label>
+          <select id="carNumber" required></select>
+        </div>
+
+        <!-- ปุ่มกดแยกสี -->
+        <div class="field">
+          <label class="field-label">3. เลือกกลุ่มสี <span class="req">*</span></label>
+          <input type="hidden" id="statusGroupInput" value="" />
+          <div class="color-grid">
+            <button type="button" class="color-btn" data-color="สีเขียว" onclick="selectColor('สีเขียว', this)">
+              สีเขียว
+            </button>
+            <button type="button" class="color-btn" data-color="สีเหลือง" onclick="selectColor('สีเหลือง', this)">
+              สีเหลือง
+            </button>
+            <button type="button" class="color-btn" data-color="สีแดง" onclick="selectColor('สีแดง', this)">
+              สีแดง
+            </button>
           </div>
         </div>
 
+        <!-- ปุ่มกดตัวเลข 1 - 10 -->
         <div class="field">
-          <label class="field-label">สถานะการเดินรถ <span class="req">*</span></label>
-          <select id="tripStatus" required>
-            <option value="">-- เลือกสถานะ --</option>
-            <option value="10. ลงคิว">10. ลงคิว</option>
-            <option value="9. ใกล้ถึงลาน">9. ใกล้ถึงลาน</option>
-            <option value="8. กำลังกลับ">8. กำลังกลับ</option>
-            <option value="1. เสร็จสิ้น / ออกจากคิว">1. เสร็จสิ้น / ออกจากคิว</option>
-          </select>
+          <label class="field-label">4. เลือกสถานะตัวเลข (1 - 10) <span class="req">*</span></label>
+          <input type="hidden" id="tripStatusInput" value="" />
+          <div class="num-grid" id="statusNumberGrid">
+            <button type="button" class="num-btn" data-status="1. เสร็จสิ้น / ออกจากคิว" onclick="selectNumberStatus('1. เสร็จสิ้น / ออกจากคิว', this)">
+              <span class="num-val">1</span>
+              <span class="num-sub">ออกคิว</span>
+            </button>
+            <button type="button" class="num-btn" data-status="2. สถานะ 2" onclick="selectNumberStatus('2. สถานะ 2', this)">
+              <span class="num-val">2</span>
+              <span class="num-sub">สถานะ 2</span>
+            </button>
+            <button type="button" class="num-btn" data-status="3. สถานะ 3" onclick="selectNumberStatus('3. สถานะ 3', this)">
+              <span class="num-val">3</span>
+              <span class="num-sub">สถานะ 3</span>
+            </button>
+            <button type="button" class="num-btn" data-status="4. สถานะ 4" onclick="selectNumberStatus('4. สถานะ 4', this)">
+              <span class="num-val">4</span>
+              <span class="num-sub">สถานะ 4</span>
+            </button>
+            <button type="button" class="num-btn" data-status="5. สถานะ 5" onclick="selectNumberStatus('5. สถานะ 5', this)">
+              <span class="num-val">5</span>
+              <span class="num-sub">สถานะ 5</span>
+            </button>
+            <button type="button" class="num-btn" data-status="6. สถานะ 6" onclick="selectNumberStatus('6. สถานะ 6', this)">
+              <span class="num-val">6</span>
+              <span class="num-sub">สถานะ 6</span>
+            </button>
+            <button type="button" class="num-btn" data-status="7. สถานะ 7" onclick="selectNumberStatus('7. สถานะ 7', this)">
+              <span class="num-val">7</span>
+              <span class="num-sub">สถานะ 7</span>
+            </button>
+            <button type="button" class="num-btn" data-status="8. กำลังกลับ" onclick="selectNumberStatus('8. กำลังกลับ', this)">
+              <span class="num-val">8</span>
+              <span class="num-sub">กำลังกลับ</span>
+            </button>
+            <button type="button" class="num-btn" data-status="9. ใกล้ถึงลาน" onclick="selectNumberStatus('9. ใกล้ถึงลาน', this)">
+              <span class="num-val">9</span>
+              <span class="num-sub">ใกล้ถึงลาน</span>
+            </button>
+            <button type="button" class="num-btn" data-status="10. ลงคิว" onclick="selectNumberStatus('10. ลงคิว', this)">
+              <span class="num-val">10</span>
+              <span class="num-sub">ลงคิว</span>
+            </button>
+          </div>
         </div>
 
         <div class="row-2">
@@ -478,6 +630,18 @@
     function selectCategory(cat, btnEl) {
       document.getElementById('categoryInput').value = cat;
       document.querySelectorAll('.cat-option').forEach(el => el.classList.remove('selected'));
+      if (btnEl) btnEl.classList.add('selected');
+    }
+
+    function selectColor(color, btnEl) {
+      document.getElementById('statusGroupInput').value = color;
+      document.querySelectorAll('.color-btn').forEach(el => el.classList.remove('selected'));
+      if (btnEl) btnEl.classList.add('selected');
+    }
+
+    function selectNumberStatus(statusText, btnEl) {
+      document.getElementById('tripStatusInput').value = statusText;
+      document.querySelectorAll('.num-btn').forEach(el => el.classList.remove('selected'));
       if (btnEl) btnEl.classList.add('selected');
     }
 
@@ -595,15 +759,23 @@
 
       const category = document.getElementById('categoryInput').value.trim();
       const carNumber = document.getElementById('carNumber').value.trim();
-      const statusGroup = document.getElementById('statusGroup').value.trim();
-      const tripStatus = document.getElementById('tripStatus').value.trim();
+      const statusGroup = document.getElementById('statusGroupInput').value.trim();
+      const tripStatus = document.getElementById('tripStatusInput').value.trim();
 
       if (!category) {
         showAlert('กรุณาเลือกหมวดหมู่ (ไก่ลูกค้า / PP2 / PP3) ก่อนส่งข้อมูล');
         return;
       }
-      if (!carNumber || !statusGroup || !tripStatus) {
-        showAlert('กรุณาเลือกเลขประจำรถ กลุ่มสี และสถานะให้ครบถ้วน');
+      if (!carNumber) {
+        showAlert('กรุณาเลือกเลขประจำรถ');
+        return;
+      }
+      if (!statusGroup) {
+        showAlert('กรุณาเลือกกลุ่มสี (สีเขียว / สีเหลือง / สีแดง)');
+        return;
+      }
+      if (!tripStatus) {
+        showAlert('กรุณาเลือกสถานะตัวเลข (1 - 10)');
         return;
       }
 
@@ -635,11 +807,12 @@
         if (!data.ok) {
           showAlert(data.error || 'บันทึกสถานะไม่สำเร็จ');
         } else {
-          showAlert(`บันทึกสถานะรถเบอร์ ${carNumber} หมวด "${category}" เรียบร้อยแล้ว`, 'success');
-          document.getElementById('tripStatus').value = '';
+          showAlert(`บันทึกสถานะรถเบอร์ ${carNumber} (${statusGroup} | ${tripStatus}) หมวด "${category}" เรียบร้อยแล้ว`, 'success');
           document.getElementById('note').value = '';
           document.getElementById('categoryInput').value = '';
-          document.querySelectorAll('.cat-option').forEach(el => el.classList.remove('selected'));
+          document.getElementById('statusGroupInput').value = '';
+          document.getElementById('tripStatusInput').value = '';
+          document.querySelectorAll('.cat-option, .color-btn, .num-btn').forEach(el => el.classList.remove('selected'));
         }
       } catch (err) {
         showAlert('ส่งข้อมูลไม่สำเร็จ: ' + err.message);
