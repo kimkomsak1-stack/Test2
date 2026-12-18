@@ -66,11 +66,11 @@
   <!-- หน้าลงทะเบียน -->
   <div id="registerSection" class="card hidden">
     <h2>ลงทะเบียนข้อมูลรถและคนขับ</h2>
-    <p style="font-size:13px; color:#4b5563; margin-top:0;">เลือกเลขประจำรถของคุณ (1–100 หรือ 99-01 ถึง 99-15) เลขนี้จะใช้เป็นรหัสประจำตัวแทนรถคันนี้ตลอด</p>
+    <p style="font-size:13px; color:#4b5563; margin-top:0;">เลือกเลขประจำรถของคุณ (1–100, 99-01 ถึง 99-15 หรือ สแปร์-01 ถึง สแปร์-10)</p>
 
     <label>เลขประจำรถ *</label>
     <select id="regCarNumber">
-      <option value="">-- เลือกเลขประจำรถ (1-100 / 99-01 ถึง 99-15) --</option>
+      <option value="">-- เลือกเลขประจำรถ --</option>
     </select>
 
     <label>ทะเบียนรถ *</label>
@@ -128,6 +128,13 @@
       <input type="text" id="noteInput" placeholder="เช่น รอคิวช่อง 2 / รถติดหน้าด่าน" style="margin-bottom:0;" />
     </div>
 
+    <!-- ช่องสำหรับรถสแปร์: ระบุคันที่ไปขับแทนเที่ยวนี้ -->
+    <div id="spareCoverBox" class="card hidden">
+      <label>รถที่ขับแทนเที่ยวนี้ (กรณีรถสแปร์):</label>
+      <input type="text" id="coverCarInput" list="coverCarList" placeholder="เช่น 12 หรือ 99-03" oninput="saveCoverCarLocal()" style="margin-bottom:0;" />
+      <datalist id="coverCarList"></datalist>
+    </div>
+
     <!-- กลุ่มสีแดง (1-5) -->
     <div id="group-red">
       <div class="group-title bg-red">🔴 ขั้นตอนรับสินค้าและออกเดินทาง (1-5)</div>
@@ -163,7 +170,9 @@
     const EXTRA_CAR_CODES = [
       '99-01', '99-02', '99-03', '99-04', '99-05',
       '99-06', '99-07', '99-08', '99-09', '99-10',
-      '99-11', '99-12', '99-13', '99-14', '99-15'
+      '99-11', '99-12', '99-13', '99-14', '99-15',
+      'สแปร์-01', 'สแปร์-02', 'สแปร์-03', 'สแปร์-04', 'สแปร์-05',
+      'สแปร์-06', 'สแปร์-07', 'สแปร์-08', 'สแปร์-09', 'สแปร์-10'
     ];
 
     let currentUserId = '';
@@ -171,6 +180,10 @@
     let currentCategory = '';
     let currentLat = null;
     let currentLng = null;
+
+    function isSpareCarCode(code) {
+      return String(code || '').trim().indexOf('สแปร์-') === 0;
+    }
 
     function buildCarNumberOptions() {
       const sel = document.getElementById('regCarNumber');
@@ -183,9 +196,39 @@
       EXTRA_CAR_CODES.forEach((code) => {
         const opt = document.createElement('option');
         opt.value = code;
-        opt.textContent = 'รถหมายเลข ' + code;
+        opt.textContent = isSpareCarCode(code) ? 'รถสำรอง ' + code : 'รถหมายเลข ' + code;
         sel.appendChild(opt);
       });
+    }
+
+    function buildCoverCarOptions() {
+      const dl = document.getElementById('coverCarList');
+      if (!dl) return;
+      dl.innerHTML = '';
+      for (let i = 1; i <= MAX_NUMBER_CARS; i++) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        dl.appendChild(opt);
+      }
+      EXTRA_CAR_CODES.forEach((code) => {
+        if (!isSpareCarCode(code)) {
+          const opt = document.createElement('option');
+          opt.value = code;
+          dl.appendChild(opt);
+        }
+      });
+    }
+
+    function saveCoverCarLocal() {
+      localStorage.setItem('savedCoverCar', document.getElementById('coverCarInput').value.trim());
+    }
+
+    function syncSpareCoverUI() {
+      const box = document.getElementById('spareCoverBox');
+      const input = document.getElementById('coverCarInput');
+      const isSpare = currentDriver && isSpareCarCode(currentDriver.carNumber);
+      box.classList.toggle('hidden', !isSpare);
+      input.value = isSpare ? (localStorage.getItem('savedCoverCar') || '') : '';
     }
 
     function updateCategoryUI(cat, persist = true) {
@@ -229,6 +272,7 @@
 
     window.onload = async function() {
       buildCarNumberOptions();
+      buildCoverCarOptions();
       updateCategoryUI(resolveInitialCategory(), false);
       getGPS();
       try {
@@ -323,6 +367,7 @@
 
       document.getElementById('originInput').value = localStorage.getItem('savedOrigin') || '';
       document.getElementById('destInput').value = localStorage.getItem('savedDest') || '';
+      syncSpareCoverUI();
 
       const params = new URLSearchParams(window.location.search);
       const group = params.get('group');
@@ -386,7 +431,11 @@
         return;
       }
 
-      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}\nใช่หรือไม่?`);
+      const isSpare = currentDriver && isSpareCarCode(currentDriver.carNumber);
+      const coverCar = isSpare ? document.getElementById('coverCarInput').value.trim() : '';
+      const coverNote = coverCar ? ` (แทนรถ ${coverCar})` : '';
+
+      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}\nใช่หรือไม่?`);
       if (!confirmed) return;
 
       showLoading('กำลังส่งรายงานสถานะ...');
@@ -400,6 +449,7 @@
             category: currentCategory,
             userId: currentUserId,
             carNumber: currentDriver.carNumber,
+            coverCar: coverCar,
             licensePlate: currentDriver.licensePlate,
             driverName: currentDriver.driverName,
             phone: currentDriver.phone,
@@ -418,11 +468,13 @@
           const savedCat = currentCategory;
           if (tripStatus.startsWith('10.')) {
             clearRouteLocal(false);
-            updateCategoryUI('', true); // ล้างหมวดหมู่และ localStorage เฉพาะเมื่อเสร็จงาน (ข้อ 10)
+            updateCategoryUI('', true);
+            localStorage.removeItem('savedCoverCar');
+            document.getElementById('coverCarInput').value = '';
           }
           document.getElementById('noteInput').value = '';
 
-          alert(`✅ อัปเดตสำเร็จ! (หมวด ${savedCat})\nรถหมายเลข: ${currentDriver.carNumber}\nสถานะ: ${tripStatus}\nเวลา: ${data.timestamp}`);
+          alert(`✅ อัปเดตสำเร็จ! (หมวด ${savedCat})\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nสถานะ: ${tripStatus}\nเวลา: ${data.timestamp}`);
           if (liff.isInClient()) {
             liff.closeWindow();
           }
