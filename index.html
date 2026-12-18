@@ -166,6 +166,7 @@
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxm46mPru8lOKkhwJ2C6UWCPPvabBQ_5o2YagoD6hMMlusEQ5Ivcr2p-YaEjcV985Hs/exec';
 
     const ALLOWED_CATEGORIES = ['ไก่ลูกค้า', 'PP2', 'PP3'];
+    const COLOR_ORDER = ['สีแดง', 'สีเหลือง', 'สีเขียว'];
     const MAX_NUMBER_CARS = 100;
     const EXTRA_CAR_CODES = [
       '99-01', '99-02', '99-03', '99-04', '99-05',
@@ -183,6 +184,46 @@
 
     function isSpareCarCode(code) {
       return String(code || '').trim().indexOf('สแปร์-') === 0;
+    }
+
+    function getVisitedColorsKey() {
+      const car = (currentDriver && currentDriver.carNumber) || 'guest';
+      return 'visitedColors_' + car;
+    }
+
+    function getVisitedColors() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(getVisitedColorsKey()) || '[]');
+        return Array.isArray(raw) ? raw.filter(c => COLOR_ORDER.indexOf(c) !== -1) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveVisitedColors(list) {
+      localStorage.setItem(getVisitedColorsKey(), JSON.stringify(list));
+    }
+
+    function clearVisitedColors() {
+      localStorage.removeItem(getVisitedColorsKey());
+    }
+
+    // ห้ามข้ามสี (ต้องผ่านสีละอย่างน้อย 1 ครั้ง) แต่อนุญาตให้ย้อนสีได้
+    function validateColorSequence(nextColor, visited) {
+      const nextIdx = COLOR_ORDER.indexOf(nextColor);
+      if (nextIdx === -1) return 'กลุ่มสีไม่ถูกต้อง';
+
+      const maxIdx = visited.reduce((max, c) => Math.max(max, COLOR_ORDER.indexOf(c)), -1);
+
+      if (maxIdx === -1 && nextIdx > 0) {
+        return 'เริ่มงานใหม่ต้องส่ง "สีแดง" อย่างน้อย 1 ครั้งก่อน ห้ามข้ามไปสีเหลืองหรือสีเขียว';
+      }
+
+      if (maxIdx >= 0 && nextIdx > maxIdx + 1) {
+        return `ห้ามกดข้ามสี! ต้องส่ง "${COLOR_ORDER[maxIdx + 1]}" อย่างน้อย 1 ครั้งก่อน`;
+      }
+
+      return '';
     }
 
     function buildCarNumberOptions() {
@@ -431,6 +472,13 @@
         return;
       }
 
+      const visitedColors = getVisitedColors();
+      const seqError = validateColorSequence(statusGroup, visitedColors);
+      if (seqError) {
+        alert('⚠️ ' + seqError);
+        return;
+      }
+
       const isSpare = currentDriver && isSpareCarCode(currentDriver.carNumber);
       const coverCar = isSpare ? document.getElementById('coverCarInput').value.trim() : '';
       const coverNote = coverCar ? ` (แทนรถ ${coverCar})` : '';
@@ -471,6 +519,12 @@
             updateCategoryUI('', true);
             localStorage.removeItem('savedCoverCar');
             document.getElementById('coverCarInput').value = '';
+            clearVisitedColors();
+          } else {
+            if (visitedColors.indexOf(statusGroup) === -1) {
+              visitedColors.push(statusGroup);
+              saveVisitedColors(visitedColors);
+            }
           }
           document.getElementById('noteInput').value = '';
 
