@@ -188,9 +188,18 @@
       });
     }
 
-    function updateCategoryUI(cat) {
-      currentCategory = ALLOWED_CATEGORIES.indexOf(cat) !== -1 ? cat : '';
+    function updateCategoryUI(cat, persist = true) {
+      const isValid = ALLOWED_CATEGORIES.indexOf(cat) !== -1;
+      currentCategory = isValid ? cat : '';
       document.getElementById('dispCategory').innerText = currentCategory || 'ยังไม่ได้เลือก';
+
+      if (persist) {
+        if (isValid) {
+          localStorage.setItem('selectedCategory', currentCategory);
+        } else {
+          localStorage.removeItem('selectedCategory');
+        }
+      }
 
       ALLOWED_CATEGORIES.forEach((item) => {
         const tab = document.getElementById('tab-' + item);
@@ -201,25 +210,30 @@
     }
 
     function selectCategory(cat) {
-      updateCategoryUI(cat);
+      updateCategoryUI(cat, true);
     }
 
     function resolveInitialCategory() {
       const params = new URLSearchParams(window.location.search);
       const fromQuery = (params.get('category') || '').trim();
       if (ALLOWED_CATEGORIES.indexOf(fromQuery) !== -1) {
+        localStorage.setItem('selectedCategory', fromQuery);
         return fromQuery;
+      }
+      const savedCat = (localStorage.getItem('selectedCategory') || '').trim();
+      if (ALLOWED_CATEGORIES.indexOf(savedCat) !== -1) {
+        return savedCat;
       }
       return '';
     }
 
     window.onload = async function() {
       buildCarNumberOptions();
-      updateCategoryUI(resolveInitialCategory());
+      updateCategoryUI(resolveInitialCategory(), false);
       getGPS();
       try {
         await liff.init({ liffId: LIFF_ID });
-        updateCategoryUI(resolveInitialCategory());
+        updateCategoryUI(resolveInitialCategory(), false);
 
         if (!liff.isLoggedIn()) {
           liff.login();
@@ -301,7 +315,7 @@
     function showMainScreen() {
       document.getElementById('registerSection').classList.add('hidden');
       document.getElementById('mainSection').classList.remove('hidden');
-      updateCategoryUI(currentCategory);
+      updateCategoryUI(currentCategory || resolveInitialCategory(), false);
       document.getElementById('dispCarNumber').innerText = currentDriver.carNumber || '-';
       document.getElementById('dispPlate').innerText = currentDriver.licensePlate || '-';
       document.getElementById('dispName').innerText = currentDriver.driverName || '-';
@@ -404,7 +418,7 @@
           const savedCat = currentCategory;
           if (tripStatus.startsWith('10.')) {
             clearRouteLocal(false);
-            updateCategoryUI(''); // ล้างหมวดหมู่เฉพาะเมื่อเสร็จงาน (ข้อ 10)
+            updateCategoryUI('', true); // ล้างหมวดหมู่และ localStorage เฉพาะเมื่อเสร็จงาน (ข้อ 10)
           }
           document.getElementById('noteInput').value = '';
 
