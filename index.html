@@ -120,7 +120,7 @@
       <input type="text" id="originInput" placeholder="เช่น คลังโคราช / โรงงาน A" oninput="saveRouteLocal()" />
 
       <label>ปลายทาง *</label>
-      <input type="text" id="destInput" placeholder="เช่น คลังบางนา" oninput="saveRouteLocal()" style="margin-bottom:0;" />
+      <input type="text" id="destInput" placeholder="เช่น คลังบางนา / ลูกค้า B" oninput="saveRouteLocal()" style="margin-bottom:0;" />
     </div>
 
     <div class="card">
@@ -129,14 +129,13 @@
     </div>
 
     <div class="card">
-      <label for="fuelInput">น้ำมันที่ใช้ (ลิตร) *:</label>
+      <label for="fuelInput">น้ำมันที่ใช้ (ลิตร) (ถ้ามี):</label>
       <input
         type="number"
         id="fuelInput"
         inputmode="decimal"
         step="0.1"
-        min="0.1"
-        required
+        min="0"
         placeholder="เช่น 45.5"
         style="margin-bottom:0;"
       />
@@ -222,6 +221,7 @@
       localStorage.removeItem(getVisitedColorsKey());
     }
 
+    // ห้ามข้ามสี (ต้องผ่านสีละอย่างน้อย 1 ครั้ง) แต่อนุญาตให้ย้อนสีได้
     function validateColorSequence(nextColor, visited) {
       const nextIdx = COLOR_ORDER.indexOf(nextColor);
       if (nextIdx === -1) return 'กลุ่มสีไม่ถูกต้อง';
@@ -338,4 +338,247 @@
           return;
         }
         const profile = await liff.getProfile();
-        current
+        currentUserId = profile.userId;
+        await checkDriverRegistration();
+      } catch (err) {
+        alert('เกิดข้อผิดพลาดในการเชื่อมต่อ LINE: ' + err.message);
+        hideLoading();
+      }
+    };
+
+    function getGPS() {
+      const gpsEl = document.getElementById('gpsStatus');
+      gpsEl.innerText = '📍 กำลังดึงพิกัด GPS...';
+      if (!navigator.geolocation) {
+        gpsEl.innerText = '⚠️ อุปกรณ์ไม่รองรับ GPS';
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentLat = pos.coords.latitude;
+          currentLng = pos.coords.longitude;
+          gpsEl.innerText = `✅ พิกัดพร้อมส่ง (${currentLat.toFixed(4)}, ${currentLng.toFixed(4)})`;
+        },
+        () => {
+          gpsEl.innerText = '⚠️ กรุณาเปิด GPS / อนุญาตตำแหน่ง';
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function saveRouteLocal() {
+      localStorage.setItem('savedOrigin', document.getElementById('originInput').value);
+      localStorage.setItem('savedDest', document.getElementById('destInput').value);
+    }
+
+    function clearRouteLocal(askConfirm) {
+      if (askConfirm && !confirm('ต้องการล้างข้อมูลต้นทาง-ปลายทาง เพื่อเริ่มเที่ยวใหม่ใช่หรือไม่?')) {
+        return;
+      }
+      localStorage.removeItem('savedOrigin');
+      localStorage.removeItem('savedDest');
+      document.getElementById('originInput').value = '';
+      document.getElementById('destInput').value = '';
+    }
+
+    async function checkDriverRegistration() {
+      showLoading('กำลังตรวจสอบข้อมูลรถและคนขับ...');
+      try {
+        const res = await fetch(`${APPS_SCRIPT_URL}?action=checkDriver&userId=${encodeURIComponent(currentUserId)}`);
+        const data = await res.json();
+        if (data.ok && data.registered) {
+          currentDriver = data.driver;
+          showMainScreen();
+        } else {
+          showRegister(false);
+        }
+      } catch (err) {
+        alert('ไม่สามารถเชื่อมต่อฐานข้อมูลได้: ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function showRegister(isEdit) {
+      document.getElementById('mainSection').classList.add('hidden');
+      document.getElementById('registerSection').classList.remove('hidden');
+      if (isEdit && currentDriver) {
+        document.getElementById('regCarNumber').value = currentDriver.carNumber || '';
+        document.getElementById('regPlate').value = currentDriver.licensePlate || '';
+        document.getElementById('regName').value = currentDriver.driverName || '';
+        document.getElementById('regPhone').value = currentDriver.phone || '';
+      }
+    }
+
+    function showMainScreen() {
+      document.getElementById('registerSection').classList.add('hidden');
+      document.getElementById('mainSection').classList.remove('hidden');
+      updateCategoryUI(currentCategory || resolveInitialCategory(), false);
+      document.getElementById('dispCarNumber').innerText = currentDriver.carNumber || '-';
+      document.getElementById('dispPlate').innerText = currentDriver.licensePlate || '-';
+      document.getElementById('dispName').innerText = currentDriver.driverName || '-';
+      document.getElementById('dispPhone').innerText = currentDriver.phone || '-';
+
+      document.getElementById('originInput').value = localStorage.getItem('savedOrigin') || '';
+      document.getElementById('destInput').value = localStorage.getItem('savedDest') || '';
+      syncSpareCoverUI();
+
+      const params = new URLSearchParams(window.location.search);
+      const group = params.get('group');
+      if (group) {
+        const target = document.getElementById(`group-${group}`);
+        if (target) target.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    async function saveDriver() {
+      const carNumber = document.getElementById('regCarNumber').value.trim();
+      const licensePlate = document.getElementById('regPlate').value.trim();
+      const driverName = document.getElementById('regName').value.trim();
+      const phone = document.getElementById('regPhone').value.trim();
+
+      if (!carNumber || !licensePlate || !driverName || !phone) {
+        alert('กรุณาเลือกเลขประจำรถ และกรอกทะเบียนรถ ชื่อคนขับ เบอร์โทรศัพท์ ให้ครบถ้วน');
+        return;
+      }
+
+      showLoading('กำลังบันทึกข้อมูล...');
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'registerDriver',
+            userId: currentUserId,
+            carNumber,
+            licensePlate,
+            driverName,
+            phone
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          currentDriver = data.driver;
+          alert('บันทึกข้อมูลเรียบร้อยแล้ว');
+          showMainScreen();
+        } else {
+          alert('บันทึกไม่สำเร็จ: ' + data.error);
+        }
+      } catch (err) {
+        alert('เกิดข้อผิดพลาด: ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function submitStatus(statusGroup, tripStatus) {
+      if (!currentCategory) {
+        alert('⚠️ กรุณาเลือก "หมวดหมู่การส่งมอบ" (ไก่ลูกค้า / PP2 / PP3) ก่อนกดส่งสถานะครับ');
+        return;
+      }
+
+      const origin = document.getElementById('originInput').value.trim();
+      const destination = document.getElementById('destInput').value.trim();
+
+      if (!origin || !destination) {
+        alert('⚠️ กรุณากรอก "ต้นทาง" และ "ปลายทาง" ก่อนกดส่งสถานะครับ');
+        document.getElementById('originInput').focus();
+        return;
+      }
+
+      const rawFuel = document.getElementById('fuelInput').value.trim();
+      let fuelUsed = '';
+      if (rawFuel !== '') {
+        const parsedFuel = Number(rawFuel);
+        if (Number.isNaN(parsedFuel) || parsedFuel < 0) {
+          alert('⚠️ กรุณากรอกปริมาณน้ำมันเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0');
+          document.getElementById('fuelInput').focus();
+          return;
+        }
+        fuelUsed = parsedFuel;
+      }
+
+      const visitedColors = getVisitedColors();
+      const seqError = validateColorSequence(statusGroup, visitedColors);
+      if (seqError) {
+        alert('⚠️ ' + seqError);
+        return;
+      }
+
+      const isSpare = currentDriver && isSpareCarCode(currentDriver.carNumber);
+      const coverCar = isSpare ? document.getElementById('coverCarInput').value.trim() : '';
+      const coverNote = coverCar ? ` (แทนรถ ${coverCar})` : '';
+      const fuelText = fuelUsed !== '' ? `\nน้ำมัน: ${fuelUsed} ลิตร` : '';
+
+      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}${fuelText}\nใช่หรือไม่?`);
+      if (!confirmed) return;
+
+      showLoading('กำลังส่งรายงานสถานะ...');
+      const note = document.getElementById('noteInput').value.trim();
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'logStatus',
+            category: currentCategory,
+            userId: currentUserId,
+            carNumber: currentDriver.carNumber,
+            coverCar: coverCar,
+            licensePlate: currentDriver.licensePlate,
+            driverName: currentDriver.driverName,
+            phone: currentDriver.phone,
+            origin,
+            destination,
+            statusGroup,
+            tripStatus,
+            photoBase64: '',
+            lat: currentLat,
+            lng: currentLng,
+            note,
+            fuelUsed
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          const savedCat = currentCategory;
+          if (tripStatus.startsWith('10.')) {
+            clearRouteLocal(false);
+            updateCategoryUI('', true);
+            localStorage.removeItem('savedCoverCar');
+            document.getElementById('coverCarInput').value = '';
+            document.getElementById('fuelInput').value = '';
+            clearVisitedColors();
+          } else {
+            if (visitedColors.indexOf(statusGroup) === -1) {
+              visitedColors.push(statusGroup);
+              saveVisitedColors(visitedColors);
+            }
+          }
+          document.getElementById('noteInput').value = '';
+
+          alert(`✅ อัปเดตสำเร็จ! (หมวด ${savedCat})\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nสถานะ: ${tripStatus}\nเวลา: ${data.timestamp}`);
+          if (liff.isInClient()) {
+            liff.closeWindow();
+          }
+        } else {
+          alert('บันทึกไม่สำเร็จ: ' + data.error);
+        }
+      } catch (err) {
+        alert('เกิดข้อผิดพลาดในการส่งข้อมูล: ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function showLoading(text) {
+      const el = document.getElementById('loadingOverlay');
+      el.innerText = text || 'กำลังโหลด...';
+      el.classList.remove('hidden');
+    }
+
+    function hideLoading() {
+      document.getElementById('loadingOverlay').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
