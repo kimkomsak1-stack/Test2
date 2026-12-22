@@ -141,6 +141,20 @@
       <input type="text" id="noteInput" placeholder="เช่น รอคิวช่อง 2 / รถติดหน้าด่าน" style="margin-bottom:0;" />
     </div>
 
+    <!-- ช่องกรอกน้ำมันจะแสดงเฉพาะตอนกดสถานะ 10 -->
+    <div id="fuelCard" class="card hidden">
+      <label for="fuelInput">น้ำมันที่ใช้ทั้งเที่ยว (ลิตร) *:</label>
+      <input
+        type="number"
+        id="fuelInput"
+        inputmode="decimal"
+        step="any"
+        min="0.01"
+        placeholder="เช่น 45.5"
+        style="margin-bottom:0;"
+      />
+    </div>
+
     <!-- ช่องสำหรับรถสแปร์: ระบุคันที่ไปขับแทนเที่ยวนี้ -->
     <div id="spareCoverBox" class="card hidden">
       <label>รถที่ขับแทนเที่ยวนี้ (กรณีรถสแปร์):</label>
@@ -444,6 +458,7 @@
 
       document.getElementById('originInput').value = localStorage.getItem('savedOrigin') || '';
       document.getElementById('destInput').value = localStorage.getItem('savedDest') || '';
+      document.getElementById('fuelCard').classList.add('hidden');
       syncSpareCoverUI();
 
       const params = new URLSearchParams(window.location.search);
@@ -521,8 +536,10 @@
       const statusGroup = 'สีเขียว';
       if (!validateBaseBeforeSubmit(statusGroup)) return;
 
+      document.getElementById('fuelCard').classList.remove('hidden');
       const modalInput = document.getElementById('fuelModalInput');
-      modalInput.value = '';
+      const cardInput = document.getElementById('fuelInput');
+      modalInput.value = cardInput.value || '';
       document.getElementById('fuelModal').classList.remove('hidden');
       setTimeout(() => modalInput.focus(), 50);
     }
@@ -542,6 +559,7 @@
         return;
       }
 
+      document.getElementById('fuelInput').value = String(parsedFuel);
       closeFuelModal();
       await submitStatus('สีเขียว', '10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย', parsedFuel);
     }
@@ -553,7 +571,9 @@
       let fuelUsed = '';
 
       if (isEndTrip) {
-        const rawFuel = forcedFuelUsed !== undefined ? String(forcedFuelUsed).replace(',', '.').trim() : '';
+        const rawFuel = forcedFuelUsed !== undefined
+          ? String(forcedFuelUsed)
+          : document.getElementById('fuelInput').value.replace(',', '.').trim();
         const parsedFuel = Number(rawFuel);
         if (rawFuel === '' || Number.isNaN(parsedFuel) || !Number.isFinite(parsedFuel) || parsedFuel <= 0) {
           handleStatus10Click();
@@ -607,7 +627,9 @@
             updateCategoryUI('', true);
             localStorage.removeItem('savedCoverCar');
             document.getElementById('coverCarInput').value = '';
+            document.getElementById('fuelInput').value = '';
             document.getElementById('fuelModalInput').value = '';
+            document.getElementById('fuelCard').classList.add('hidden');
             clearVisitedColors();
           } else if (visitedColors.indexOf(statusGroup) === -1) {
             visitedColors.push(statusGroup);
