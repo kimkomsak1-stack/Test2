@@ -57,6 +57,19 @@
       position: fixed; inset: 0; background: rgba(255,255,255,0.88);
       display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 999; font-weight: bold;
     }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(17, 24, 39, 0.55);
+      display: flex; justify-content: center; align-items: center; padding: 16px; z-index: 1000;
+    }
+    .modal-card {
+      width: 100%; max-width: 400px; background: #fff; border-radius: 14px;
+      padding: 18px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+    }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .btn-secondary {
+      padding: 12px; border: 1px solid #d1d5db; background: #f9fafb; color: #374151;
+      border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -117,7 +130,7 @@
         <button type="button" class="btn-clear-route" onclick="clearRouteLocal(true)">ล้างค่าเริ่มเที่ยวใหม่</button>
       </div>
       <label>ต้นทาง *</label>
-      <input type="text" id="originInput" placeholder="เช่น คลังโคราช" oninput="saveRouteLocal()" />
+      <input type="text" id="originInput" placeholder="เช่น คลังโคราช / โรงงาน A" oninput="saveRouteLocal()" />
 
       <label>ปลายทาง *</label>
       <input type="text" id="destInput" placeholder="เช่น คลังบางนา" oninput="saveRouteLocal()" style="margin-bottom:0;" />
@@ -126,20 +139,6 @@
     <div class="card">
       <label>หมายเหตุเพิ่มเติม (ถ้ามี):</label>
       <input type="text" id="noteInput" placeholder="เช่น รอคิวช่อง 2 / รถติดหน้าด่าน" style="margin-bottom:0;" />
-    </div>
-
-    <div class="card">
-      <label for="fuelInput">น้ำมันที่ใช้ (ลิตร) *:</label>
-      <input
-        type="number"
-        id="fuelInput"
-        inputmode="decimal"
-        step="any"
-        min="0.01"
-        required
-        placeholder="เช่น 45.5"
-        style="margin-bottom:0;"
-      />
     </div>
 
     <!-- ช่องสำหรับรถสแปร์: ระบุคันที่ไปขับแทนเที่ยวนี้ -->
@@ -171,7 +170,31 @@
     <div id="group-green">
       <div class="group-title bg-green">🟢 ขั้นตอนเข้าลานและลงคิว (9-10)</div>
       <button class="status-btn btn-green" onclick="submitStatus('สีเขียว', '9. เสร็จงานจะถึงลานภายใน 1 ชั่วโมง')">9. เสร็จงานจะถึงลานภายใน 1 ชั่วโมง</button>
-      <button class="status-btn btn-green" onclick="submitStatus('สีเขียว', '10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย')">10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย</button>
+      <button class="status-btn btn-green" onclick="handleStatus10Click()">10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย</button>
+    </div>
+  </div>
+
+  <!-- ป๊อปอัปกรอกน้ำมันตอนจบงาน (สถานะ 10) -->
+  <div id="fuelModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 style="margin-bottom:6px;">⛽ กรอกน้ำมันที่ใช้ทั้งเที่ยว</h2>
+      <p style="font-size:13px; color:#4b5563; margin:0 0 12px;">
+        สถานะ 10: เสร็จงานถึงลานจอดล้างรถเรียบร้อย กรุณาระบุปริมาณน้ำมัน (ลิตร)
+      </p>
+      <label for="fuelModalInput">น้ำมันที่ใช้ (ลิตร) *:</label>
+      <input
+        type="number"
+        id="fuelModalInput"
+        inputmode="decimal"
+        step="any"
+        min="0.01"
+        placeholder="เช่น 45.5"
+        style="margin-bottom:4px;"
+      />
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="closeFuelModal()">ยกเลิก</button>
+        <button type="button" class="btn-primary" onclick="confirmFuelAndSubmit10()">ยืนยันจบงาน</button>
+      </div>
     </div>
   </div>
 
@@ -222,7 +245,6 @@
       localStorage.removeItem(getVisitedColorsKey());
     }
 
-    // ห้ามข้ามสี (ต้องผ่านสีละอย่างน้อย 1 ครั้ง) แต่อนุญาตให้ย้อนสีได้
     function validateColorSequence(nextColor, visited) {
       const nextIdx = COLOR_ORDER.indexOf(nextColor);
       if (nextIdx === -1) return 'กลุ่มสีไม่ถูกต้อง';
@@ -471,42 +493,83 @@
       }
     }
 
-    async function submitStatus(statusGroup, tripStatus) {
+    function validateBaseBeforeSubmit(statusGroup) {
       if (!currentCategory) {
         alert('⚠️ กรุณาเลือก "หมวดหมู่การส่งมอบ" (ไก่ลูกค้า / PP2 / PP3) ก่อนกดส่งสถานะครับ');
-        return;
+        return false;
       }
 
       const origin = document.getElementById('originInput').value.trim();
       const destination = document.getElementById('destInput').value.trim();
-
       if (!origin || !destination) {
         alert('⚠️ กรุณากรอก "ต้นทาง" และ "ปลายทาง" ก่อนกดส่งสถานะครับ');
         document.getElementById('originInput').focus();
-        return;
+        return false;
       }
-
-      const rawFuel = document.getElementById('fuelInput').value.replace(',', '.').trim();
-      const parsedFuel = Number(rawFuel);
-      if (rawFuel === '' || Number.isNaN(parsedFuel) || !Number.isFinite(parsedFuel) || parsedFuel <= 0) {
-        alert('⚠️ กรุณากรอก "น้ำมันที่ใช้ (ลิตร)" เป็นตัวเลขที่มากกว่า 0 ก่อนกดส่งสถานะครับ');
-        document.getElementById('fuelInput').focus();
-        return;
-      }
-      const fuelUsed = parsedFuel;
 
       const visitedColors = getVisitedColors();
       const seqError = validateColorSequence(statusGroup, visitedColors);
       if (seqError) {
         alert('⚠️ ' + seqError);
+        return false;
+      }
+
+      return true;
+    }
+
+    function handleStatus10Click() {
+      const statusGroup = 'สีเขียว';
+      if (!validateBaseBeforeSubmit(statusGroup)) return;
+
+      const modalInput = document.getElementById('fuelModalInput');
+      modalInput.value = '';
+      document.getElementById('fuelModal').classList.remove('hidden');
+      setTimeout(() => modalInput.focus(), 50);
+    }
+
+    function closeFuelModal() {
+      document.getElementById('fuelModal').classList.add('hidden');
+    }
+
+    async function confirmFuelAndSubmit10() {
+      const modalInput = document.getElementById('fuelModalInput');
+      const rawFuel = modalInput.value.replace(',', '.').trim();
+      const parsedFuel = Number(rawFuel);
+
+      if (rawFuel === '' || Number.isNaN(parsedFuel) || !Number.isFinite(parsedFuel) || parsedFuel <= 0) {
+        alert('⚠️ กรุณากรอก "น้ำมันที่ใช้ (ลิตร)" เป็นตัวเลขที่มากกว่า 0 ก่อนจบงานครับ');
+        modalInput.focus();
         return;
       }
 
+      closeFuelModal();
+      await submitStatus('สีเขียว', '10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย', parsedFuel);
+    }
+
+    async function submitStatus(statusGroup, tripStatus, forcedFuelUsed) {
+      if (!validateBaseBeforeSubmit(statusGroup)) return;
+
+      const isEndTrip = tripStatus.startsWith('10.');
+      let fuelUsed = '';
+
+      if (isEndTrip) {
+        const rawFuel = forcedFuelUsed !== undefined ? String(forcedFuelUsed).replace(',', '.').trim() : '';
+        const parsedFuel = Number(rawFuel);
+        if (rawFuel === '' || Number.isNaN(parsedFuel) || !Number.isFinite(parsedFuel) || parsedFuel <= 0) {
+          handleStatus10Click();
+          return;
+        }
+        fuelUsed = parsedFuel;
+      }
+
+      const origin = document.getElementById('originInput').value.trim();
+      const destination = document.getElementById('destInput').value.trim();
       const isSpare = currentDriver && isSpareCarCode(currentDriver.carNumber);
       const coverCar = isSpare ? document.getElementById('coverCarInput').value.trim() : '';
       const coverNote = coverCar ? ` (แทนรถ ${coverCar})` : '';
+      const fuelText = isEndTrip ? `\nน้ำมัน: ${fuelUsed} ลิตร` : '';
 
-      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}\nน้ำมัน: ${fuelUsed} ลิตร\nใช่หรือไม่?`);
+      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}${fuelText}\nใช่หรือไม่?`);
       if (!confirmed) return;
 
       showLoading('กำลังส่งรายงานสถานะ...');
@@ -538,18 +601,17 @@
         const data = await res.json();
         if (data.ok) {
           const savedCat = currentCategory;
-          if (tripStatus.startsWith('10.')) {
+          const visitedColors = getVisitedColors();
+          if (isEndTrip) {
             clearRouteLocal(false);
             updateCategoryUI('', true);
             localStorage.removeItem('savedCoverCar');
             document.getElementById('coverCarInput').value = '';
-            document.getElementById('fuelInput').value = '';
+            document.getElementById('fuelModalInput').value = '';
             clearVisitedColors();
-          } else {
-            if (visitedColors.indexOf(statusGroup) === -1) {
-              visitedColors.push(statusGroup);
-              saveVisitedColors(visitedColors);
-            }
+          } else if (visitedColors.indexOf(statusGroup) === -1) {
+            visitedColors.push(statusGroup);
+            saveVisitedColors(visitedColors);
           }
           document.getElementById('noteInput').value = '';
 
