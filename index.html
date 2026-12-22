@@ -120,7 +120,7 @@
       <input type="text" id="originInput" placeholder="เช่น คลังโคราช / โรงงาน A" oninput="saveRouteLocal()" />
 
       <label>ปลายทาง *</label>
-      <input type="text" id="destInput" placeholder="เช่น คลังบางนา / ลูกค้า B" oninput="saveRouteLocal()" style="margin-bottom:0;" />
+      <input type="text" id="destInput" placeholder="เช่น คลังบางนา" oninput="saveRouteLocal()" style="margin-bottom:0;" />
     </div>
 
     <div class="card">
@@ -129,13 +129,14 @@
     </div>
 
     <div class="card">
-      <label for="fuelInput">น้ำมันที่ใช้ (ลิตร) (ถ้ามี):</label>
+      <label for="fuelInput">น้ำมันที่ใช้ (ลิตร) *:</label>
       <input
         type="number"
         id="fuelInput"
         inputmode="decimal"
-        step="0.1"
-        min="0"
+        step="any"
+        min="0.01"
+        required
         placeholder="เช่น 45.5"
         style="margin-bottom:0;"
       />
@@ -485,17 +486,14 @@
         return;
       }
 
-      const rawFuel = document.getElementById('fuelInput').value.trim();
-      let fuelUsed = '';
-      if (rawFuel !== '') {
-        const parsedFuel = Number(rawFuel);
-        if (Number.isNaN(parsedFuel) || parsedFuel < 0) {
-          alert('⚠️ กรุณากรอกปริมาณน้ำมันเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0');
-          document.getElementById('fuelInput').focus();
-          return;
-        }
-        fuelUsed = parsedFuel;
+      const rawFuel = document.getElementById('fuelInput').value.replace(',', '.').trim();
+      const parsedFuel = Number(rawFuel);
+      if (rawFuel === '' || Number.isNaN(parsedFuel) || !Number.isFinite(parsedFuel) || parsedFuel <= 0) {
+        alert('⚠️ กรุณากรอก "น้ำมันที่ใช้ (ลิตร)" เป็นตัวเลขที่มากกว่า 0 ก่อนกดส่งสถานะครับ');
+        document.getElementById('fuelInput').focus();
+        return;
       }
+      const fuelUsed = parsedFuel;
 
       const visitedColors = getVisitedColors();
       const seqError = validateColorSequence(statusGroup, visitedColors);
@@ -507,9 +505,8 @@
       const isSpare = currentDriver && isSpareCarCode(currentDriver.carNumber);
       const coverCar = isSpare ? document.getElementById('coverCarInput').value.trim() : '';
       const coverNote = coverCar ? ` (แทนรถ ${coverCar})` : '';
-      const fuelText = fuelUsed !== '' ? `\nน้ำมัน: ${fuelUsed} ลิตร` : '';
 
-      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}${fuelText}\nใช่หรือไม่?`);
+      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}\nน้ำมัน: ${fuelUsed} ลิตร\nใช่หรือไม่?`);
       if (!confirmed) return;
 
       showLoading('กำลังส่งรายงานสถานะ...');
