@@ -42,10 +42,10 @@
     .btn-yellow { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
     .btn-green { background: #f0fdf4; border-color: #86efac; color: #166534; }
     label { font-size: 13px; font-weight: 600; color: #374151; }
-    input[type="text"], input[type="tel"], select {
+    input[type="text"], input[type="tel"], input[type="number"], select {
       width: 100%; padding: 11px 12px; margin: 4px 0 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; background: #fff;
     }
-    input[type="text"]:focus, input[type="tel"]:focus, select:focus {
+    input[type="text"]:focus, input[type="tel"]:focus, input[type="number"]:focus, select:focus {
       outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
     }
     .btn-primary {
@@ -126,6 +126,19 @@
     <div class="card">
       <label>หมายเหตุเพิ่มเติม (ถ้ามี):</label>
       <input type="text" id="noteInput" placeholder="เช่น รอคิวช่อง 2 / รถติดหน้าด่าน" style="margin-bottom:0;" />
+    </div>
+
+    <div class="card">
+      <label for="fuelInput">น้ำมันที่ใช้ (ลิตร) (ถ้ามี):</label>
+      <input
+        type="number"
+        id="fuelInput"
+        inputmode="decimal"
+        step="0.1"
+        min="0"
+        placeholder="เช่น 45.5"
+        style="margin-bottom:0;"
+      />
     </div>
 
     <!-- ช่องสำหรับรถสแปร์: ระบุคันที่ไปขับแทนเที่ยวนี้ -->
@@ -472,6 +485,18 @@
         return;
       }
 
+      const rawFuel = document.getElementById('fuelInput').value.trim();
+      let fuelUsed = '';
+      if (rawFuel !== '') {
+        const parsedFuel = Number(rawFuel);
+        if (Number.isNaN(parsedFuel) || parsedFuel < 0) {
+          alert('⚠️ กรุณากรอกปริมาณน้ำมันเป็นตัวเลขที่มากกว่าหรือเท่ากับ 0');
+          document.getElementById('fuelInput').focus();
+          return;
+        }
+        fuelUsed = parsedFuel;
+      }
+
       const visitedColors = getVisitedColors();
       const seqError = validateColorSequence(statusGroup, visitedColors);
       if (seqError) {
@@ -482,8 +507,9 @@
       const isSpare = currentDriver && isSpareCarCode(currentDriver.carNumber);
       const coverCar = isSpare ? document.getElementById('coverCarInput').value.trim() : '';
       const coverNote = coverCar ? ` (แทนรถ ${coverCar})` : '';
+      const fuelText = fuelUsed !== '' ? `\nน้ำมัน: ${fuelUsed} ลิตร` : '';
 
-      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}\nใช่หรือไม่?`);
+      const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}${fuelText}\nใช่หรือไม่?`);
       if (!confirmed) return;
 
       showLoading('กำลังส่งรายงานสถานะ...');
@@ -508,7 +534,8 @@
             photoBase64: '',
             lat: currentLat,
             lng: currentLng,
-            note
+            note,
+            fuelUsed
           })
         });
         const data = await res.json();
@@ -519,6 +546,7 @@
             updateCategoryUI('', true);
             localStorage.removeItem('savedCoverCar');
             document.getElementById('coverCarInput').value = '';
+            document.getElementById('fuelInput').value = '';
             clearVisitedColors();
           } else {
             if (visitedColors.indexOf(statusGroup) === -1) {
