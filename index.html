@@ -62,10 +62,15 @@
       display: flex; justify-content: center; align-items: center; padding: 16px; z-index: 1000;
     }
     .modal-card {
-      width: 100%; max-width: 400px; background: #fff; border-radius: 14px;
+      width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 14px;
       padding: 18px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
     }
-    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .extra-fuel-box {
+      margin-top: 8px; padding: 12px; border-radius: 10px;
+      background: #f8fafc; border: 1px dashed #94a3b8;
+    }
+    .extra-fuel-title { font-size: 13px; font-weight: 700; color: #1e3a8a; margin-bottom: 8px; }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     .btn-secondary {
       padding: 12px; border: 1px solid #d1d5db; background: #f9fafb; color: #374151;
       border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer;
@@ -141,20 +146,6 @@
       <input type="text" id="noteInput" placeholder="เช่น รอคิวช่อง 2 / รถติดหน้าด่าน" style="margin-bottom:0;" />
     </div>
 
-    <!-- ช่องกรอกน้ำมันจะแสดงเฉพาะตอนกดสถานะ 10 -->
-    <div id="fuelCard" class="card hidden">
-      <label for="fuelInput">น้ำมันที่ใช้ทั้งเที่ยว (ลิตร) *:</label>
-      <input
-        type="number"
-        id="fuelInput"
-        inputmode="decimal"
-        step="any"
-        min="0.01"
-        placeholder="เช่น 45.5"
-        style="margin-bottom:0;"
-      />
-    </div>
-
     <!-- ช่องสำหรับรถสแปร์: ระบุคันที่ไปขับแทนเที่ยวนี้ -->
     <div id="spareCoverBox" class="card hidden">
       <label>รถที่ขับแทนเที่ยวนี้ (กรณีรถสแปร์):</label>
@@ -203,8 +194,47 @@
         step="any"
         min="0.01"
         placeholder="เช่น 45.5"
-        style="margin-bottom:4px;"
       />
+
+      <div class="extra-fuel-box">
+        <div class="extra-fuel-title">การใช้น้ำมันเพิ่มเติม (ไม่บังคับกรอก)</div>
+
+        <label for="refuelLitersInput">ปริมาณน้ำมันที่เติมไป (ลิตร):</label>
+        <input
+          type="number"
+          id="refuelLitersInput"
+          inputmode="decimal"
+          step="any"
+          min="0"
+          placeholder="เช่น 30"
+          oninput="autoCalcRefuelCost()"
+        />
+
+        <label for="fuelPriceInput">ราคาน้ำมันในวันนั้น (บาท/ลิตร):</label>
+        <input
+          type="number"
+          id="fuelPriceInput"
+          inputmode="decimal"
+          step="any"
+          min="0"
+          placeholder="เช่น 32.50"
+          oninput="autoCalcRefuelCost()"
+        />
+
+        <label for="refuelCostInput">ค่าใช้จ่ายในการเติม (บาท):</label>
+        <input
+          type="number"
+          id="refuelCostInput"
+          inputmode="decimal"
+          step="any"
+          min="0"
+          placeholder="เช่น 975"
+          data-manual="false"
+          oninput="this.dataset.manual = this.value.trim() !== '' ? 'true' : 'false'"
+          style="margin-bottom:0;"
+        />
+      </div>
+
       <div class="modal-actions">
         <button type="button" class="btn-secondary" onclick="closeFuelModal()">ยกเลิก</button>
         <button type="button" class="btn-primary" onclick="confirmFuelAndSubmit10()">ยืนยันจบงาน</button>
@@ -274,6 +304,29 @@
       }
 
       return '';
+    }
+
+    function parseOptionalPositiveNumber(rawVal, fieldLabel) {
+      const cleaned = String(rawVal || '').replace(',', '.').trim();
+      if (cleaned === '') return { ok: true, value: '' };
+      const num = Number(cleaned);
+      if (Number.isNaN(num) || !Number.isFinite(num) || num < 0) {
+        return { ok: false, error: `⚠️ กรุณากรอก "${fieldLabel}" เป็นตัวเลขที่มากกว่าหรือเท่ากับ 0` };
+      }
+      return { ok: true, value: num };
+    }
+
+    function autoCalcRefuelCost() {
+      const costEl = document.getElementById('refuelCostInput');
+      if (costEl.dataset.manual === 'true') return;
+
+      const liters = parseOptionalPositiveNumber(document.getElementById('refuelLitersInput').value, '');
+      const price = parseOptionalPositiveNumber(document.getElementById('fuelPriceInput').value, '');
+      if (liters.ok && price.ok && liters.value !== '' && price.value !== '') {
+        costEl.value = String(Math.round(liters.value * price.value * 100) / 100);
+      } else {
+        costEl.value = '';
+      }
     }
 
     function buildCarNumberOptions() {
@@ -458,7 +511,6 @@
 
       document.getElementById('originInput').value = localStorage.getItem('savedOrigin') || '';
       document.getElementById('destInput').value = localStorage.getItem('savedDest') || '';
-      document.getElementById('fuelCard').classList.add('hidden');
       syncSpareCoverUI();
 
       const params = new URLSearchParams(window.location.search);
@@ -536,12 +588,15 @@
       const statusGroup = 'สีเขียว';
       if (!validateBaseBeforeSubmit(statusGroup)) return;
 
-      document.getElementById('fuelCard').classList.remove('hidden');
-      const modalInput = document.getElementById('fuelModalInput');
-      const cardInput = document.getElementById('fuelInput');
-      modalInput.value = cardInput.value || '';
+      document.getElementById('fuelModalInput').value = '';
+      document.getElementById('refuelLitersInput').value = '';
+      document.getElementById('fuelPriceInput').value = '';
+      const costEl = document.getElementById('refuelCostInput');
+      costEl.value = '';
+      costEl.dataset.manual = 'false';
+
       document.getElementById('fuelModal').classList.remove('hidden');
-      setTimeout(() => modalInput.focus(), 50);
+      setTimeout(() => document.getElementById('fuelModalInput').focus(), 50);
     }
 
     function closeFuelModal() {
@@ -559,27 +614,66 @@
         return;
       }
 
-      document.getElementById('fuelInput').value = String(parsedFuel);
+      const refuelLitersRes = parseOptionalPositiveNumber(
+        document.getElementById('refuelLitersInput').value,
+        'ปริมาณน้ำมันที่เติมไป (ลิตร)'
+      );
+      if (!refuelLitersRes.ok) {
+        alert(refuelLitersRes.error);
+        document.getElementById('refuelLitersInput').focus();
+        return;
+      }
+
+      const fuelPriceRes = parseOptionalPositiveNumber(
+        document.getElementById('fuelPriceInput').value,
+        'ราคาน้ำมันในวันนั้น (บาท/ลิตร)'
+      );
+      if (!fuelPriceRes.ok) {
+        alert(fuelPriceRes.error);
+        document.getElementById('fuelPriceInput').focus();
+        return;
+      }
+
+      const refuelCostRes = parseOptionalPositiveNumber(
+        document.getElementById('refuelCostInput').value,
+        'ค่าใช้จ่ายในการเติม (บาท)'
+      );
+      if (!refuelCostRes.ok) {
+        alert(refuelCostRes.error);
+        document.getElementById('refuelCostInput').focus();
+        return;
+      }
+
       closeFuelModal();
-      await submitStatus('สีเขียว', '10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย', parsedFuel);
+      await submitStatus('สีเขียว', '10. เสร็จงานถึงลานจอดล้างรถเรียบร้อย', {
+        fuelUsed: parsedFuel,
+        refuelLiters: refuelLitersRes.value,
+        fuelPricePerLiter: fuelPriceRes.value,
+        refuelCost: refuelCostRes.value
+      });
     }
 
-    async function submitStatus(statusGroup, tripStatus, forcedFuelUsed) {
+    async function submitStatus(statusGroup, tripStatus, extraFuelData) {
       if (!validateBaseBeforeSubmit(statusGroup)) return;
 
       const isEndTrip = tripStatus.startsWith('10.');
       let fuelUsed = '';
+      let refuelLiters = '';
+      let fuelPricePerLiter = '';
+      let refuelCost = '';
 
       if (isEndTrip) {
-        const rawFuel = forcedFuelUsed !== undefined
-          ? String(forcedFuelUsed)
-          : document.getElementById('fuelInput').value.replace(',', '.').trim();
+        const fuelData = extraFuelData || {};
+        const rawFuel = fuelData.fuelUsed !== undefined ? String(fuelData.fuelUsed).replace(',', '.').trim() : '';
         const parsedFuel = Number(rawFuel);
         if (rawFuel === '' || Number.isNaN(parsedFuel) || !Number.isFinite(parsedFuel) || parsedFuel <= 0) {
           handleStatus10Click();
           return;
         }
         fuelUsed = parsedFuel;
+        refuelLiters = fuelData.refuelLiters !== undefined ? fuelData.refuelLiters : '';
+        fuelPricePerLiter = fuelData.fuelPricePerLiter !== undefined ? fuelData.fuelPricePerLiter : '';
+        refuelCost = fuelData.refuelCost !== undefined ? fuelData.refuelCost : '';
       }
 
       const origin = document.getElementById('originInput').value.trim();
@@ -587,7 +681,14 @@
       const isSpare = currentDriver && isSpareCarCode(currentDriver.carNumber);
       const coverCar = isSpare ? document.getElementById('coverCarInput').value.trim() : '';
       const coverNote = coverCar ? ` (แทนรถ ${coverCar})` : '';
-      const fuelText = isEndTrip ? `\nน้ำมัน: ${fuelUsed} ลิตร` : '';
+
+      let fuelText = '';
+      if (isEndTrip) {
+        fuelText = `\nน้ำมัน: ${fuelUsed} ลิตร`;
+        if (refuelLiters !== '') fuelText += `\nเติมเพิ่ม: ${refuelLiters} ลิตร`;
+        if (fuelPricePerLiter !== '') fuelText += `\nราคาน้ำมัน: ${fuelPricePerLiter} บาท/ลิตร`;
+        if (refuelCost !== '') fuelText += `\nค่าใช้จ่ายเติม: ${refuelCost} บาท`;
+      }
 
       const confirmed = confirm(`หมวด: ${currentCategory}\nรถหมายเลข: ${currentDriver.carNumber}${coverNote}\nยืนยันส่งสถานะ:\n"${tripStatus}"\nเส้นทาง: ${origin} ➡️ ${destination}${fuelText}\nใช่หรือไม่?`);
       if (!confirmed) return;
@@ -615,7 +716,10 @@
             lat: currentLat,
             lng: currentLng,
             note,
-            fuelUsed
+            fuelUsed,
+            refuelLiters,
+            fuelPricePerLiter,
+            refuelCost
           })
         });
         const data = await res.json();
@@ -627,9 +731,12 @@
             updateCategoryUI('', true);
             localStorage.removeItem('savedCoverCar');
             document.getElementById('coverCarInput').value = '';
-            document.getElementById('fuelInput').value = '';
             document.getElementById('fuelModalInput').value = '';
-            document.getElementById('fuelCard').classList.add('hidden');
+            document.getElementById('refuelLitersInput').value = '';
+            document.getElementById('fuelPriceInput').value = '';
+            const costEl = document.getElementById('refuelCostInput');
+            costEl.value = '';
+            costEl.dataset.manual = 'false';
             clearVisitedColors();
           } else if (visitedColors.indexOf(statusGroup) === -1) {
             visitedColors.push(statusGroup);
